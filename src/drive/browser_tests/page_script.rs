@@ -641,7 +641,7 @@ async fn a_diagram_s_actions_run_on_the_page_and_load_only_where_there_is_one() 
         "# Home\n\n```mermaid\nflowchart LR\n  a --> b\n  click b href \"acts.md\"\n```\n",
         &[(
             "docs/acts.md",
-            "# Acts\n\n```mermaid\nflowchart LR\n  copy --> tick --> show --> odd\n  click copy href \"action:copy?text=npm%20test%20%26%26%20echo%20ok\" \"Copy\"\n  click tick href \"action:toggle?class=checked\" \"Done\"\n  click show href \"action:show?id=steps\" \"Steps\"\n  click odd href \"action:nope\"\n```\n\n<details id=\"steps\">\n<summary>Steps</summary>\n\nOne.\n\n</details>\n",
+            "# Acts\n\n```mermaid\nflowchart LR\n  copy --> tick --> show --> odd\n  click copy href \"action:copy?text=npm%20test%20%26%26%20echo%20ok\" \"Copy\"\n  click tick href \"action:toggle?class=checked\" \"Done\"\n  click show href \"action:show?id=steps\" \"Steps\"\n  click odd href \"action:nope\"\n```\n\n<details id=\"all\">\n<summary>All</summary>\n\n<details id=\"steps\">\n<summary>Steps</summary>\n\nOne.\n\n</details>\n\n</details>\n",
         )],
     );
     let (mut browser, page, answered) = open_logged(&dir, "/docs/README.md").await;
@@ -688,7 +688,12 @@ async fn a_diagram_s_actions_run_on_the_page_and_load_only_where_there_is_one() 
     until_is(&page, ticked, "false").await;
 
     click_node(&page, "show").await;
-    until(&page, "document.getElementById('steps').open").await;
+    // The one around it is opened too, or it would show nothing.
+    until(
+        &page,
+        "document.getElementById('steps').open && document.getElementById('all').open",
+    )
+    .await;
     click_node(&page, "odd").await;
     until_is(&page, TOLD, "Unknown action: nope").await;
     // No click left the page, and the library came once.

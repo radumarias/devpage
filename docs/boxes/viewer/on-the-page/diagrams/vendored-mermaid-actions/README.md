@@ -28,19 +28,18 @@ version numbers, so the commit is its version.
 its content address — see
 [built-in assets](../../../write/writing-a-document/serving-pages/README.md#built-in-assets).
 The [page script](../../../write/writing-a-document/live-updates/page-script/README.md#diagram-actions)
-imports it once a page with an action is shown, and never on any other page.
+imports it on a page that holds an action, and never on any other.
 
 One of its functions is used: `run`, which reads an `action:` address and
 calls the action it names. The three actions, `copy`, `toggle` and `show`, are
 the library's own; the click, and the line saying what happened, are the page
 script's.
 
-**What pele does to the target.** pele leaves a target out unless its scheme
-is one it is told to keep, so the [diagram engine](../README.md#the-diagram-engine)
-adds `action` to the four pele keeps by itself: `http`, `https`, `mailto` and
-`tel`. It also decodes a target's `%xx`, which would end the text of
-`action:copy?text=a%26b` at its `&`; the engine passes an action's `%` through
-pele as a private-use character and puts it back in the link.
+**What pele does to the target.** pele leaves out a target whose scheme it
+isn't told to keep, and decodes the ones it keeps. The
+[diagram engine](../README.md#the-diagram-engine) has it keep `action:`, and
+puts each action in the drawing as it was written (`DRAW` in
+`core/src/diagrams.rs`).
 
 **What devpage adds.** An action finds an element by the id its file gives it.
 In a doc of several chapters the page's ids carry the chapter's name, so the

@@ -49,18 +49,24 @@ globalThis.URL = class URL {
 /// source to its SVG. The schemes are the ones pele keeps by itself, and
 /// `action:`, which the page script runs instead of following.
 ///
-/// pele decodes a target's `%xx`, which would end an action's `text=a%26b` at
-/// its `&`: an action's `%` goes through pele as a private-use character, and
-/// comes back in its `href` — or in the error, which quotes the source.
+/// pele decodes a target's `%xx` and strips some of its characters, which
+/// would change an action's `text=a%26b`: it is given a number for each
+/// action instead, and the action as written goes in the drawing after. An
+/// error that quotes a number is asked for again with the source as written.
 const DRAW: &str = r##"
 globalThis.__devpageDraw = (source) => {
-  const swap = (text, from, to) => text.split(from).join(to);
-  const kept = source.replace(/\bclick\s+[^\s"]+\s+(?:href\s+)?"action:[^"]*/gi, (line) => swap(line, "%", "\uE000"));
+  const actions = [];
+  const numbered = source.replace(
+    /(\bclick\s+[^\s"]+\s+(?:href\s+)?")(action:[^"\n]*)(?=")/gi,
+    (_, click, action) => `${click}action:${actions.push(action) - 1}`,
+  );
+  const linkSchemes = ["http", "https", "mailto", "tel", ...(actions.length ? ["action"] : [])];
+  const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   try {
-    const { svg } = pele.render(kept, { linkSchemes: ["http", "https", "mailto", "tel", "action"] });
-    return svg.replace(/ href="action:[^"]*/gi, (href) => swap(href, "\uE000", "%"));
+    const { svg } = pele.render(numbered, { linkSchemes });
+    return svg.replace(/(?<= href=")action:(\d+)(?=")/g, (_, at) => escape(actions[at]));
   } catch (error) {
-    if (error?.message) error.message = swap(error.message, "\uE000", "%");
+    if (actions.length && /action:\d/.test(error?.message)) pele.render(source, { linkSchemes });
     throw error;
   }
 };
@@ -503,6 +509,24 @@ mod tests {
         assert!(svg.contains("<a href=\"mailto:a@example.com\""), "{svg}");
         assert!(!svg.contains("javascript:"), "{svg}");
         assert!(svg.contains("data-id=\"a\""), "{svg}");
+        // Nothing of an action is decoded or stripped.
+        let svg = one(
+            &engine,
+            "flowchart LR\n  a --> b\n  click a href \"action:copy?text=C:\\new\\temp <x>\"\n  click b \"ACTION:copy?text=%2525\"\n",
+        )
+        .unwrap();
+        assert!(
+            svg.contains("\"action:copy?text=C:\\new\\temp &lt;x&gt;\""),
+            "{svg}"
+        );
+        assert!(svg.contains("\"ACTION:copy?text=%2525\""), "{svg}");
+        // Only a `click` line has an action.
+        let svg = one(
+            &engine,
+            "C4Context\n  Person(a, \"A\", $link=\"action:copy?text=x\")\n",
+        )
+        .unwrap();
+        assert!(!svg.contains("action:"), "{svg}");
         // A mistake on an action's line is quoted as it was written.
         let error = one(
             &engine,

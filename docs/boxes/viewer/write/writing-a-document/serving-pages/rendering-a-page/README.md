@@ -246,7 +246,7 @@ only; a doc's or deck's page with none of these, or a site's with
 `sidebar: false`, preloads nothing and never loads React. A diagram adds
 nothing to the load set: it is drawn already, and what runs its nodes'
 [actions](../../../../on-the-page/diagrams/README.md#nodes-that-do-something) is
-asked for once the page is shown.
+asked for by the page script.
 
 Every id the frame uses starts with `devpage-` — `devpage-page`,
 `devpage-navigator`, `devpage-nav`, `devpage-sidebar`, `devpage-navbar`, `devpage-corner`, `devpage-comments` and

@@ -381,6 +381,7 @@ narrow.addEventListener("change", () => {
 const ACTION = '.diagram a[href^="action:" i]';
 let diagramActions = null;
 function loadActions() {
+  // There before it says anything: a screen reader announces what changes in it.
   toastBox();
   // build.rs rewrites the address to mermaid-actions.js's content address.
   diagramActions ??= import("/__devpage/mermaid-actions.js").catch((error) => {
@@ -403,10 +404,13 @@ document.addEventListener("click", async (event) => {
   event.preventDefault();
   // An action names an element of its own page, chapter or slide by the id
   // its file gives it; in a doc of several chapters the page's id has the
-  // chapter's before it.
+  // chapter's before it. One inside a closed <details> is opened to.
   const section = link.closest("[data-source]");
-  const getElementById = (id) =>
-    section.querySelector(`#${CSS.escape(id)}, #${CSS.escape(`${section.id}--${id}`)}`);
+  const getElementById = (id) => {
+    const found = section.querySelector(`#${CSS.escape(id)}, #${CSS.escape(`${section.id}--${id}`)}`);
+    for (let el = found; (el = el?.parentElement?.closest("details")); ) el.open = true;
+    return found;
+  };
   try {
     const { run } = await loadActions();
     run(link.getAttribute("href"), link.closest("[data-id]"), { root: section, doc: { getElementById }, toast });
@@ -417,14 +421,12 @@ document.addEventListener("click", async (event) => {
 });
 
 // On paper an action can't run, so its node is no link while the page prints.
-let offPaper = [];
 window.addEventListener("beforeprint", () => {
-  offPaper = [...document.querySelectorAll(ACTION)].map((link) => [link, link.getAttribute("href")]);
-  for (const [link] of offPaper) link.removeAttribute("href");
-});
-window.addEventListener("afterprint", () => {
-  for (const [link, href] of offPaper) link.setAttribute("href", href);
-  offPaper = [];
+  for (const link of document.querySelectorAll(ACTION)) {
+    const href = link.getAttribute("href");
+    link.removeAttribute("href");
+    window.addEventListener("afterprint", () => link.setAttribute("href", href), { once: true });
+  }
 });
 
 // One line at the bottom of the window that says what happened, gone after a
@@ -1399,7 +1401,7 @@ document.addEventListener("touchstart", (event) => {
 document.addEventListener("touchend", (event) => {
   const start = touchStart;
   touchStart = null;
-  if (!start || event.target.closest?.("a, button, input, textarea, select, summary, canvas, .design-embed, mark.comment, tspan.comment, .comment-button, #devpage-comments, #devpage-corner, #devpage-place-panel, #devpage-place-float")) return;
+  if (!start || event.target.closest?.("a, button, input, textarea, select, summary, canvas, .design-embed, mark.comment, tspan.comment, .comment-button, .devpage-toast, #devpage-comments, #devpage-corner, #devpage-place-panel, #devpage-place-float")) return;
   const selection = document.getSelection();
   if (selection && !selection.isCollapsed) return;
   const state = showSlide();
@@ -1495,7 +1497,7 @@ function showMarks() {
 let picking = false;
 // What a click is meant for itself, and what is not the page.
 const CONTROLS = "a, button, input, textarea, select, summary, label, video, audio, canvas, .design-embed";
-const FRAME = "#devpage-navbar, #devpage-nav, #devpage-sidebar, #devpage-corner, #devpage-comments, #devpage-place-panel, #devpage-place-float, .comment-ui";
+const FRAME = "#devpage-navbar, #devpage-nav, #devpage-sidebar, #devpage-corner, #devpage-comments, #devpage-place-panel, #devpage-place-float, .comment-ui, .devpage-toast";
 let pickHover = null;
 
 function pickBlock(target) {

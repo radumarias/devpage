@@ -126,9 +126,10 @@ writing one:
 - **Values are percent-encoded**, as in any address: a space is `%20`, `&` is
   `%26`, `+` is `%2B`, `#` is `%23`, `%` is `%25` and `"` is `%22`.
 - **An id is the one in the node's own file.** `show` looks in the page,
-  chapter or slide the diagram is on, and nowhere else.
+  chapter or slide the diagram is on, and nowhere else; not in a tab that
+  isn't open.
 - **A checked node is not saved.** It lasts until the page is reloaded, left
-  or changed by a live update.
+  or changed by a live update, or its tab in a `Tabs` is closed.
 - **Paper has no actions.** A PDF, or a page printed from the browser, has the
   node like any other, with no link, and a closed `<details>` prints closed.
 - **A slide doesn't scroll.** `show` opens an element on a slide, but what it
