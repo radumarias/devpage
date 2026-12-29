@@ -208,11 +208,12 @@ before the one for links sees it: it stops the browser from following the
 `action:` address and has the
 [vendored mermaid-actions](../../../../on-the-page/diagrams/vendored-mermaid-actions/README.md)
 run it, with the node and with the page, chapter or slide the node is on.
-`prepareActions` imports that library as soon as a page holding an action is
-shown — on load and in a swap's commit — so a click waits for nothing, which
-copying needs: a browser lets a page write the clipboard only right after a
-click. In print mode it takes the address off those nodes instead, so a PDF has no
-link that leads nowhere.
+A page that holds an action imports the library as it opens — on load and as a
+swap stages it, before its widgets mount, so one in a tab not open yet counts —
+and a click waits for nothing, which copying needs: a browser lets a page write the clipboard only
+right after a click. An import that fails is tried again on the next click.
+While the page prints, those nodes have no address, so a PDF has no link that
+leads nowhere.
 
 ## The theme
 

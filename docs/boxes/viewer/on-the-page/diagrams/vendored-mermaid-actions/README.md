@@ -30,10 +30,10 @@ its content address — see
 The [page script](../../../write/writing-a-document/live-updates/page-script/README.md#diagram-actions)
 imports it once a page with an action is shown, and never on any other page.
 
-Two of its functions are used: `run`, which reads an `action:` address and
-calls the action it names, and `toaster`, which shows the line saying what
-happened. The three actions, `copy`, `toggle` and `show`, are the library's
-own; the click is the page script's.
+One of its functions is used: `run`, which reads an `action:` address and
+calls the action it names. The three actions, `copy`, `toggle` and `show`, are
+the library's own; the click, and the line saying what happened, are the page
+script's.
 
 **What pele does to the target.** pele leaves a target out unless its scheme
 is one it is told to keep, so the [diagram engine](../README.md#the-diagram-engine)

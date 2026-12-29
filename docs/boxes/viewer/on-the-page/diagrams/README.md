@@ -129,8 +129,10 @@ writing one:
   chapter or slide the diagram is on, and nowhere else.
 - **A checked node is not saved.** It lasts until the page is reloaded, left
   or changed by a live update.
-- **A PDF has no actions.** `devpage pdf` prints the node like any other, with
-  no link, and a closed `<details>` prints closed.
+- **Paper has no actions.** A PDF, or a page printed from the browser, has the
+  node like any other, with no link, and a closed `<details>` prints closed.
+- **A slide doesn't scroll.** `show` opens an element on a slide, but what it
+  opens has to fit the stage, like the rest of the slide.
 - **`devpage check` doesn't check them.** A name that is no action, or an id
   that isn't there, says so when it is clicked.
 - **Other viewers skip them.** GitHub draws the same fence with nodes that do

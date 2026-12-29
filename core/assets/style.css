@@ -392,13 +392,13 @@ pre code { color: var(--text); }
 .diagram .checked .pele-label { text-decoration: line-through; opacity: 0.6; }
 #devpage-page .flash { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .devpage-toast {
-  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 7;
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 41;
   max-width: min(640px, calc(100vw - 32px)); padding: 8px 14px;
   border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text);
   font-size: 15px; line-height: 1.4; overflow-wrap: anywhere;
   opacity: 0; pointer-events: none; transition: opacity 0.2s;
 }
-.devpage-toast.on { opacity: 1; }
+.devpage-toast.on, .devpage-toast:hover { opacity: 1; pointer-events: auto; }
 /* On a deck it is read from the back of a room. */
 body.slides .devpage-toast { max-width: 60vw; font-size: max(15px, 1.5vw); }
 @media print { .devpage-toast { display: none; } }
@@ -428,7 +428,9 @@ body.slides { display: block; background: var(--background); overflow: hidden; }
   transform-origin: 0 0;
   background: var(--background);
   display: none;
-  overflow: hidden;
+  /* Not `hidden`, which a script can still scroll: showing an element that is
+     off the stage would shift the slide, with no way back for the reader. */
+  overflow: clip;
 }
 .deck .slide.shown { display: block; }
 .slide-body { padding: 96px 128px; font-size: 48px; line-height: 1.4; }

@@ -376,31 +376,26 @@ narrow.addEventListener("change", () => {
 // ---- Diagram actions ------------------------------------------------------
 // A Mermaid `click node href "action:name?key=value"` line makes the node do
 // something on the page instead of opening a link: the vendored
-// mermaid-actions runs it. A page with such a node loads the library once it
-// is shown, so the click itself waits for nothing; any other page never does.
+// mermaid-actions runs it. A page that holds such a node loads the library as
+// it opens, so the click itself waits for nothing; any other page never does.
 const ACTION = '.diagram a[href^="action:" i]';
 let diagramActions = null;
 function loadActions() {
+  toastBox();
   // build.rs rewrites the address to mermaid-actions.js's content address.
-  diagramActions ??= import("/__devpage/mermaid-actions.js").then(({ run, toaster }) => {
-    const box = document.createElement("div");
-    box.className = "devpage-toast";
-    box.setAttribute("role", "status");
-    document.body.append(box);
-    const toast = toaster(box);
-    return (href, node, ctx) => run(href, node, { ...ctx, toast });
+  diagramActions ??= import("/__devpage/mermaid-actions.js").catch((error) => {
+    // The next click asks again.
+    diagramActions = null;
+    throw error;
   });
   return diagramActions;
 }
 
+// Before the widgets mount, so an action in a tab not open yet counts too.
 function prepareActions(root = document) {
-  const links = root.querySelectorAll(ACTION);
-  // On paper an action can't run, so its node is no link.
-  if (print) for (const link of links) link.removeAttribute("href");
-  else if (links.length) loadActions().catch(actionsFailed);
+  if (!print && root.querySelector(ACTION)) loadActions().catch(() => {});
 }
-
-const actionsFailed = (error) => console.error("devpage: a diagram's action couldn't run", error);
+prepareActions();
 
 document.addEventListener("click", async (event) => {
   const link = event.target.closest?.(ACTION);
@@ -413,12 +408,45 @@ document.addEventListener("click", async (event) => {
   const getElementById = (id) =>
     section.querySelector(`#${CSS.escape(id)}, #${CSS.escape(`${section.id}--${id}`)}`);
   try {
-    const run = await loadActions();
-    run(link.getAttribute("href"), link.closest("[data-id]"), { root: section, doc: { getElementById } });
+    const { run } = await loadActions();
+    run(link.getAttribute("href"), link.closest("[data-id]"), { root: section, doc: { getElementById }, toast });
   } catch (error) {
-    actionsFailed(error);
+    console.error("devpage: a diagram's action couldn't run", error);
+    toast("This can't be done now: devpage didn't answer.");
   }
 });
+
+// On paper an action can't run, so its node is no link while the page prints.
+let offPaper = [];
+window.addEventListener("beforeprint", () => {
+  offPaper = [...document.querySelectorAll(ACTION)].map((link) => [link, link.getAttribute("href")]);
+  for (const [link] of offPaper) link.removeAttribute("href");
+});
+window.addEventListener("afterprint", () => {
+  for (const [link, href] of offPaper) link.setAttribute("href", href);
+  offPaper = [];
+});
+
+// One line at the bottom of the window that says what happened, gone after a
+// while unless the pointer is on it, to select its text.
+let toastTimer = 0;
+function toastBox() {
+  let box = document.querySelector(".devpage-toast");
+  if (box) return box;
+  box = document.createElement("div");
+  box.className = "devpage-toast";
+  box.setAttribute("role", "status");
+  document.body.append(box);
+  return box;
+}
+
+function toast(message) {
+  const box = toastBox();
+  box.textContent = message;
+  box.classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => box.classList.remove("on"), 4000);
+}
 
 // Embedded designs are drawn by the design script, loaded only once a page
 // has one: it starts every canvas not yet drawn and stops those gone — on
@@ -635,6 +663,7 @@ async function swap(url, how, generation, signal) {
   staging.style.cssText = `position: absolute; top: 0; left: 0; width: ${page.getBoundingClientRect().width}px; visibility: hidden; pointer-events: none;`;
   if (fresh) staging.append(...fresh.childNodes);
   document.body.append(staging);
+  prepareActions(staging);
   const keep = keepUnchanged(page, staging);
   showSlide(staging);
   const drop = () => {
@@ -687,7 +716,6 @@ async function swap(url, how, generation, signal) {
   showSlide();
   markBroken(page);
   fitDiagrams(page);
-  prepareActions(page);
   if (how === "live") scrollTo(scrollX, scroll);
   else if (how === "traverse" && typeof history.state?.scrollY === "number") scrollTo(0, history.state.scrollY);
   else if (!toFragment(url.hash)) scrollTo(0, 0);
@@ -1608,7 +1636,6 @@ Promise.all([mountWidgets(document).catch((error) => console.error(error)), side
   drawDesigns();
   markBroken(document);
   fitDiagrams();
-  prepareActions();
   showSlide();
   if (!print && typeof history.state?.scrollY === "number") scrollTo(0, history.state.scrollY);
   if (!print) landHandedOver();

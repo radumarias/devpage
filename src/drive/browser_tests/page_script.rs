@@ -701,6 +701,49 @@ async fn a_diagram_s_actions_run_on_the_page_and_load_only_where_there_is_one() 
 /// Drives chrome-headless-shell; run with `cargo test --bin devpage -- --ignored browser_tests::page_script::`.
 #[tokio::test]
 #[ignore]
+async fn an_action_in_a_closed_tab_is_ready_and_a_failed_library_is_asked_for_again() {
+    use chromiumoxide::cdp::browser_protocol::network::{
+        BlockPattern, EnableParams, SetBlockedUrLsParams,
+    };
+    let dir = widget_folder(
+        "tab-actions",
+        "# W\n\n<Tabs>\n<Tab title=\"One\">\n\nfirst\n\n</Tab>\n<Tab title=\"Two\">\n\n```mermaid\nflowchart LR\n  a\n  click a href \"action:copy?text=x\"\n```\n\n</Tab>\n</Tabs>\n",
+        &[],
+    );
+    let (mut browser, page, answered) = open_logged(&dir, "/docs/README.md").await;
+    // The tab isn't open yet, and the library is there for it.
+    testing::until_answered(&answered, |path| path.contains("mermaid-actions"), 1).await;
+    // The same page while the library can't be had.
+    page.execute(EnableParams::default()).await.unwrap();
+    let library = |block: bool| {
+        let pattern = BlockPattern::new("*://*:*/__devpage/mermaid-actions.*", block);
+        SetBlockedUrLsParams::builder().url_pattern(pattern).build()
+    };
+    page.execute(library(true)).await.unwrap();
+    page.reload().await.unwrap();
+    testing::loaded(&page).await;
+    page.evaluate(CLIPBOARD).await.unwrap();
+    page.evaluate("[...document.querySelectorAll('.tabs button')][1].click()")
+        .await
+        .unwrap();
+    until(&page, "document.querySelector('[data-id=a] a')").await;
+    click_node(&page, "a").await;
+    until_is(
+        &page,
+        TOLD,
+        "This can't be done now: devpage didn't answer.",
+    )
+    .await;
+    page.execute(library(false)).await.unwrap();
+    click_node(&page, "a").await;
+    until_is(&page, TOLD, "Copied: x").await;
+    browser.close().await.ok();
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// Drives chrome-headless-shell; run with `cargo test --bin devpage -- --ignored browser_tests::page_script::`.
+#[tokio::test]
+#[ignore]
 async fn an_action_shows_the_block_of_its_own_chapter() {
     let chapter = |name: &str| {
         format!(
@@ -752,7 +795,7 @@ async fn a_slides_diagram_runs_its_actions_and_keeps_the_slide() {
             ("docs/one.md", "# One\n"),
             (
                 "docs/two.md",
-                "# Two\n\n```mermaid\nflowchart LR\n  run --> done\n  click run href \"action:copy?text=cargo%20test\"\n  click done href \"action:toggle?class=checked\"\n```\n",
+                "# Two\n\n```mermaid\nflowchart LR\n  run --> done --> more\n  click run href \"action:copy?text=cargo%20test\"\n  click done href \"action:toggle?class=checked\"\n  click more href \"action:show?id=more\"\n```\n\n<div style=\"height: 460px\"></div>\n\n<details id=\"more\">\n<summary>More</summary>\n\n<div style=\"height: 900px\">far</div>\n\n</details>\n",
             ),
         ],
     );
@@ -767,6 +810,14 @@ async fn a_slides_diagram_runs_its_actions_and_keeps_the_slide() {
         "document.querySelector('[data-id=done]').classList.contains('checked')",
     )
     .await;
+    // What it opens is off the stage, and the slide stays where it is.
+    let stage = "(() => { const at = document.querySelector('.slide.shown h1').getBoundingClientRect(); return [at.x, at.y].join(); })()";
+    let before = text(&page, stage).await;
+    click_node(&page, "more").await;
+    until(&page, "document.getElementById('more').open").await;
+    // Its outline goes once the smooth scroll, had there been one, is over.
+    until(&page, "!document.querySelector('.flash')").await;
+    assert_eq!(text(&page, stage).await, before);
     assert_eq!(
         text(
             &page,

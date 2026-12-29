@@ -565,7 +565,8 @@ In Chrome:
 - The theme selector following the system until clicked, then switching every token and remembering the theme across a reload.
 - A diagram, served drawn, its shapes taking the theme's `--surface` in light and again in dark after the switch, and its node's link opening the page in place.
 - A diagram's actions by mouse and by keyboard: a text copied whole and said so, a node checked off and back, a `<details>` opened, an unknown action named; the library fetched once, by a page swapped in that has an action, and never by one that has none.
-- An action showing the block of its own chapter in a doc, and a slide's actions clicked on the scaled stage, the slide staying.
+- An action in a tab not open yet having its library loaded with the page, and a library that didn't load said so and asked for again on the next click.
+- An action showing the block of its own chapter in a doc, and a slide's actions clicked on the scaled stage, the slide staying where it is, even when what one opens is off the stage.
 - The navbar's links moving into the one menu, the navigator, on a narrow screen.
 - A deck's keys; a slide change, and back, fetching nothing with a slide shown in every frame.
 - A doc's outline click scrolling without a fetch.
