@@ -129,7 +129,7 @@ writing one:
   chapter or slide the diagram is on, and nowhere else.
 - **A checked node is not saved.** It lasts until the page is reloaded, left
   or changed by a live update.
-- **Paper has no actions.** `devpage pdf` prints the node like any other, with
+- **A PDF has no actions.** `devpage pdf` prints the node like any other, with
   no link, and a closed `<details>` prints closed.
 - **`devpage check` doesn't check them.** A name that is no action, or an id
   that isn't there, says so when it is clicked.

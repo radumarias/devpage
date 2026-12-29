@@ -51,21 +51,18 @@ globalThis.URL = class URL {
 ///
 /// pele decodes a target's `%xx`, which would end an action's `text=a%26b` at
 /// its `&`: an action's `%` goes through pele as a private-use character, and
-/// comes back in its `href`. A source that doesn't draw is drawn as written,
-/// so the error quotes it so.
+/// comes back in its `href` — or in the error, which quotes the source.
 const DRAW: &str = r##"
 globalThis.__devpageDraw = (source) => {
-  const linkSchemes = ["http", "https", "mailto", "tel", "action"];
   const swap = (text, from, to) => text.split(from).join(to);
   const kept = source.replace(/\bclick\s+[^\s"]+\s+(?:href\s+)?"action:[^"]*/gi, (line) => swap(line, "%", "\uE000"));
-  if (kept === source) return pele.render(source, { linkSchemes }).svg;
-  let svg;
   try {
-    svg = pele.render(kept, { linkSchemes }).svg;
-  } catch {
-    return pele.render(source, { linkSchemes }).svg;
+    const { svg } = pele.render(kept, { linkSchemes: ["http", "https", "mailto", "tel", "action"] });
+    return svg.replace(/ href="action:[^"]*/gi, (href) => swap(href, "\uE000", "%"));
+  } catch (error) {
+    if (error?.message) error.message = swap(error.message, "\uE000", "%");
+    throw error;
   }
-  return svg.replace(/ href="action:[^"]*/gi, (href) => swap(href, "\uE000", "%"));
 };
 "##;
 

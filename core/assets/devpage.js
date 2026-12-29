@@ -382,12 +382,13 @@ const ACTION = '.diagram a[href^="action:" i]';
 let diagramActions = null;
 function loadActions() {
   // build.rs rewrites the address to mermaid-actions.js's content address.
-  diagramActions ??= import("/__devpage/mermaid-actions.js").then((library) => {
+  diagramActions ??= import("/__devpage/mermaid-actions.js").then(({ run, toaster }) => {
     const box = document.createElement("div");
     box.className = "devpage-toast";
     box.setAttribute("role", "status");
     document.body.append(box);
-    return { ...library, toast: library.toaster(box) };
+    const toast = toaster(box);
+    return (href, node, ctx) => run(href, node, { ...ctx, toast });
   });
   return diagramActions;
 }
@@ -410,10 +411,10 @@ document.addEventListener("click", async (event) => {
   // chapter's before it.
   const section = link.closest("[data-source]");
   const getElementById = (id) =>
-    [...section.querySelectorAll("[id]")].find((el) => el.id === id || el.id === `${section.id}--${id}`) ?? null;
+    section.querySelector(`#${CSS.escape(id)}, #${CSS.escape(`${section.id}--${id}`)}`);
   try {
-    const { run, nodeIdOf, toast } = await loadActions();
-    run(link.getAttribute("href"), nodeIdOf(link)?.el ?? null, { root: section, doc: { getElementById }, toast });
+    const run = await loadActions();
+    run(link.getAttribute("href"), link.closest("[data-id]"), { root: section, doc: { getElementById } });
   } catch (error) {
     actionsFailed(error);
   }

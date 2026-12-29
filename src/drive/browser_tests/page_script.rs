@@ -615,23 +615,18 @@ async fn a_diagram_comes_drawn_follows_the_theme_and_its_nodes_are_links() {
 /// clipboard is one for every test running.
 const CLIPBOARD: &str = "Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => { window.copied = text; } } }); 0";
 
-/// The script for the middle of diagram node `id`'s box on the screen, `x,y`.
-fn middle_of(id: &str) -> String {
-    format!(
-        "(() => {{ const box = document.querySelector('.slide.shown [data-id=\"{id}\"], article [data-id=\"{id}\"]').getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2].join(); }})()"
-    )
-}
-
 /// Clicks diagram node `id` with the mouse, where the reader sees it.
 async fn click_node(page: &Page, id: &str) {
-    let at = text(page, &middle_of(id)).await;
-    let (x, y) = at.split_once(',').unwrap();
-    page.click(chromiumoxide::layout::Point::new(
-        x.parse().unwrap(),
-        y.parse().unwrap(),
-    ))
-    .await
-    .unwrap();
+    let [x, y]: [f64; 2] = eval(
+        page,
+        &format!(
+            "(() => {{ const box = document.querySelector('.slide.shown [data-id=\"{id}\"], article [data-id=\"{id}\"]').getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; }})()"
+        ),
+    )
+    .await;
+    page.click(chromiumoxide::layout::Point::new(x, y))
+        .await
+        .unwrap();
 }
 
 /// What the page last told the reader, once it shows.
@@ -650,14 +645,14 @@ async fn a_diagram_s_actions_run_on_the_page_and_load_only_where_there_is_one() 
         )],
     );
     let (mut browser, page, answered) = open_logged(&dir, "/docs/README.md").await;
-    let asked = |answered: &testing::Answered| {
-        since(answered, 0)
+    let library = |asked: &[(String, u16)]| {
+        asked
             .iter()
             .filter(|(path, _)| path.contains("mermaid-actions"))
             .count()
     };
-    settled(&page, &answered, 0).await;
-    assert_eq!(asked(&answered), 0, "a page with no action loads nothing");
+    let asked = settled(&page, &answered, 0).await;
+    assert_eq!(library(&asked), 0, "a page with no action loads nothing");
     // The page with actions is swapped in place, and brings the library.
     page.evaluate("load(new URL('acts.md', location.href), 'push')")
         .await
@@ -698,7 +693,7 @@ async fn a_diagram_s_actions_run_on_the_page_and_load_only_where_there_is_one() 
     until_is(&page, TOLD, "Unknown action: nope").await;
     // No click left the page, and the library came once.
     assert_eq!(text(&page, "location.pathname").await, "/docs/acts.md");
-    assert_eq!(asked(&answered), 1);
+    assert_eq!(library(&settled(&page, &answered, 0).await), 1);
     browser.close().await.ok();
     std::fs::remove_dir_all(&dir).ok();
 }

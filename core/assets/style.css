@@ -388,8 +388,7 @@ pre code { color: var(--text); }
 
 /* What a node's action does: a node it checked off, the element it showed, and
    the line that says what happened. */
-.diagram .checked rect, .diagram .checked polygon, .diagram .checked circle,
-.diagram .checked ellipse, .diagram .checked path { stroke: var(--accent); stroke-width: 3px; }
+.diagram .checked :is(rect, polygon, circle, ellipse, path) { stroke: var(--accent); stroke-width: 3px; }
 .diagram .checked .pele-label { text-decoration: line-through; opacity: 0.6; }
 #devpage-page .flash { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .devpage-toast {
