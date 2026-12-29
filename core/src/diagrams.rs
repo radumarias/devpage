@@ -469,6 +469,26 @@ mod tests {
     }
 
     #[test]
+    fn an_action_is_kept_on_its_node_and_an_unknown_scheme_is_left_out() {
+        let engine = Engine::start(Limits::SERVER);
+        let svg = one(
+            &engine,
+            "flowchart LR\n  a[A] --> b[B] --> c[C]\n  click a href \"action:copy?text=x%20y&z=1\" \"Copy it\"\n  click b href \"mailto:a@example.com\"\n  click c href \"javascript:alert(1)\"\n",
+        )
+        .unwrap();
+        assert!(
+            svg.contains(
+                "<a href=\"action:copy?text=x%20y&amp;z=1\" rel=\"noopener\"><title>Copy it</title>"
+            ),
+            "{svg}"
+        );
+        // The schemes pele keeps by itself are still kept, and no others.
+        assert!(svg.contains("<a href=\"mailto:a@example.com\""), "{svg}");
+        assert!(!svg.contains("javascript:"), "{svg}");
+        assert!(svg.contains("data-id=\"a\""), "{svg}");
+    }
+
+    #[test]
     fn pele_s_error_is_the_diagram_s_and_the_engine_goes_on() {
         let engine = Engine::start(Limits::SERVER);
         let error = one(&engine, "sequenceDiagram\n  A->>B: one; two\n").unwrap_err();

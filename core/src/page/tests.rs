@@ -280,7 +280,7 @@ fn chapters_and_slides_from_other_folders_keep_their_links() {
     std::fs::create_dir_all(dir.join("shared")).unwrap();
     std::fs::write(
         dir.join("shared/glossary.md"),
-        "# Glossary\n\n![map](map.svg) [up](../README.md#top) [web](https://x.y/z) [here](#glossary)\n\n```mermaid\nflowchart LR\n  a\n  click a href \"terms.md\" \"Terms\"\n```\n",
+        "# Glossary\n\n![map](map.svg) [up](../README.md#top) [web](https://x.y/z) [here](#glossary)\n\n```mermaid\nflowchart LR\n  a --> b\n  click a href \"terms.md\" \"Terms\"\n  click b href \"action:show?id=map\" \"Map\"\n```\n",
     )
     .unwrap();
     std::fs::write(
@@ -321,6 +321,8 @@ fn chapters_and_slides_from_other_folders_keep_their_links() {
         )),
         "{html}"
     );
+    // An action is no path: it stays as written.
+    assert!(html.contains("<a href=\"action:show?id=map\""), "{html}");
 }
 
 #[test]
