@@ -58,21 +58,18 @@ const DRAW: &str = r##"
 globalThis.__devpageDraw = (source) => {
   const actions = [];
   const numbered = source.replace(
-    /((?:^|;)[ \t]*click\s+[^\s"]+\s+(?:href\s+)?")(action:[^"\n]*)(?=")/gim,
+    /((?:^|;)[ \t]*click\s+[^\s"]+\s+(?:href\s+)?"\s*)(action:[^"\n]*)(?=")/gim,
     (_, click, action) => `${click}action:devpage-${actions.push(action) - 1}`,
   );
-  const plain = () => pele.render(source).svg;
-  if (!actions.length) return plain();
-  let svg;
+  if (!actions.length || pele.detectType(source) !== "flowchart") return pele.render(source).svg;
+  const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   try {
-    svg = pele.render(numbered, { linkSchemes: ["http", "https", "mailto", "tel", "action"] }).svg;
+    const { svg } = pele.render(numbered, { linkSchemes: ["http", "https", "mailto", "tel", "action"] });
+    return svg.replace(/action:devpage-(\d+)/g, (own, at) => (at in actions ? escape(actions[at]) : own));
   } catch (error) {
-    if (/action:devpage-/.test(error?.message)) plain();
+    if (/action:devpage-/.test(error?.message)) pele.render(source);
     throw error;
   }
-  if (!/^<svg [^>]*class="pele pele-flowchart"/.test(svg)) return plain();
-  const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return svg.replace(/(?<= href=")action:devpage-(\d+)(?=")/g, (own, at) => (at in actions ? escape(actions[at]) : own));
 };
 "##;
 
@@ -538,13 +535,21 @@ mod tests {
         )
         .unwrap();
         assert!(svg.contains("action:copy?text=x"), "{svg}");
-        // Statements on one line, and a target that looks like devpage's own.
+        // Statements on one line, a space before the action, and a title that
+        // reads like one.
         let svg = one(
             &engine,
-            "graph LR; a-->b; click a \"action:show?id=x\"; click b \" action:devpage-7\"",
+            "graph LR; a-->b; click a \"action:show?id=x\"; click b \" action:copy?text=x%26y\"",
         )
         .unwrap();
         assert!(svg.contains("href=\"action:show?id=x\""), "{svg}");
+        assert!(svg.contains("href=\"action:copy?text=x%26y\""), "{svg}");
+        let svg = one(
+            &engine,
+            "---\ntitle: Hello; click a \"action:copy?text=<b>\"\n---\nflowchart LR\n  a\n",
+        )
+        .unwrap();
+        assert!(svg.contains("action:copy?text=&lt;b&gt;"), "{svg}");
         // A mistake on an action's line is quoted as it was written.
         let error = one(
             &engine,

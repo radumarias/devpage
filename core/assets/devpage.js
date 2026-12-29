@@ -401,13 +401,15 @@ function loadActions() {
   return diagramActions;
 }
 
-// The library's own toggle, telling a screen reader too: the node's link is
-// from then on a button, pressed or not.
+// The library's own toggle, which also tells a screen reader what it did and
+// marks the node as toggled, so a diagram's own class of that name looks as
+// its author has it.
 function toggleNode(params, node) {
-  const on = node.classList.toggle(params.get("class"));
-  const link = node.querySelector("a");
-  link.setAttribute("role", "button");
-  link.setAttribute("aria-pressed", on);
+  const name = params.get("class");
+  if (!name) return toast("This node's action:toggle names no class.");
+  const on = node.classList.toggle(name);
+  node.dataset.toggled = "";
+  tell(`${node.querySelector(".pele-label")?.textContent}: ${on ? "" : "not "}${name}`, false);
 }
 
 // Before the widgets mount, so an action in a tab not open yet counts too.
@@ -420,6 +422,8 @@ document.addEventListener("click", async (event) => {
   const link = event.target.closest?.(ACTION);
   if (!link) return;
   event.preventDefault();
+  // A click on a comment's words opens its thread.
+  if (event.target.closest("tspan.comment")) return;
   // An action names an element of its own page, chapter or slide by the id
   // its file gives it; in a doc of several chapters the page's id has the
   // chapter's before it. One inside a closed <details> is opened to.
@@ -436,6 +440,11 @@ document.addEventListener("click", async (event) => {
     console.error("devpage: a diagram's action couldn't run", error);
     toast("This can't be done now: devpage didn't answer.");
   }
+});
+
+// Nor does a middle click open the address in a tab.
+document.addEventListener("auxclick", (event) => {
+  if (event.target.closest?.(ACTION)) event.preventDefault();
 });
 
 // On paper an action can't run, so its node is no link while the page prints.
@@ -460,14 +469,22 @@ function toastBox() {
   return box;
 }
 
-function toast(message) {
+const toast = (message) => tell(message, true);
+
+// `shown`, or only for a screen reader, when the page itself shows it.
+function tell(message, shown) {
   const box = toastBox();
   box.textContent = message;
-  box.classList.add("on");
+  box.classList.toggle("on", shown);
   const hide = () => {
     const selection = getSelection();
-    if (!selection.isCollapsed && box.contains(selection.anchorNode)) toastTimer = setTimeout(hide, 1000);
-    else box.classList.remove("on");
+    if (box.matches(":hover") || (!selection.isCollapsed && box.contains(selection.anchorNode))) {
+      toastTimer = setTimeout(hide, 1000);
+      return;
+    }
+    box.classList.remove("on");
+    // Faded out first; then no longer part of the page's text.
+    toastTimer = setTimeout(() => box.replaceChildren(), 300);
   };
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hide, 5000);

@@ -388,8 +388,8 @@ pre code { color: var(--text); }
 
 /* What a node's action does: a node it checked off, the element it showed, and
    the line that says what happened. */
-.diagram .checked :is(rect, polygon, circle, ellipse, path) { stroke: var(--accent) !important; stroke-width: 3px !important; }
-.diagram .checked .pele-label { text-decoration: line-through; opacity: 0.6; }
+.diagram .checked[data-toggled] :is(rect, polygon, circle, ellipse, path) { stroke: var(--accent) !important; stroke-width: 3px !important; }
+.diagram .checked[data-toggled] .pele-label { text-decoration: line-through; opacity: 0.6; }
 #devpage-page .flash { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .devpage-toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 41;
@@ -399,7 +399,7 @@ pre code { color: var(--text); }
   max-height: 40vh; overflow: auto;
   opacity: 0; pointer-events: none; transition: opacity 0.2s;
 }
-.devpage-toast.on, .devpage-toast:hover { opacity: 1; pointer-events: auto; }
+.devpage-toast.on { opacity: 1; pointer-events: auto; }
 /* On a deck it is read from the back of a room. */
 body.slides .devpage-toast { max-width: 60vw; font-size: max(15px, 1.5vw); }
 @media print { .devpage-toast { display: none; } }

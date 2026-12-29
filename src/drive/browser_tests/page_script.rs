@@ -664,11 +664,12 @@ async fn a_diagram_s_actions_run_on_the_page_and_load_only_where_there_is_one() 
     until_is(&page, TOLD, "Copied: npm test && echo ok").await;
     assert_eq!(text(&page, "window.copied").await, "npm test && echo ok");
 
-    let ticked = "(() => { const node = document.querySelector('[data-id=tick]'); return node.classList.contains('checked') + ' ' + node.querySelector('a').getAttribute('aria-pressed'); })()";
+    // What it did is told to a screen reader, not shown.
+    let ticked = "[document.querySelector('[data-id=tick]').classList.contains('checked'), document.querySelector('.devpage-toast:not(.on)')?.textContent].join()";
     let stroke = "getComputedStyle(document.querySelector('[data-id=tick] rect')).stroke";
     let plain = text(&page, stroke).await;
     click_node(&page, "tick").await;
-    until_is(&page, ticked, "true true").await;
+    until_is(&page, ticked, "true,tick: checked").await;
     // The pointer off the node, whose border a hover colors too.
     page.move_mouse(chromiumoxide::layout::Point::new(1.0, 1.0))
         .await
@@ -685,7 +686,7 @@ async fn a_diagram_s_actions_run_on_the_page_and_load_only_where_there_is_one() 
         .press_key("Enter")
         .await
         .unwrap();
-    until_is(&page, ticked, "false false").await;
+    until_is(&page, ticked, "false,tick: not checked").await;
 
     click_node(&page, "show").await;
     // The one around it is opened too, or it would show nothing.
