@@ -1,7 +1,8 @@
 # Markdown and diagrams
 
 GitHub-flavoured Markdown with raw HTML and highlighted code, and `mermaid`
-fences drawn as diagrams whose boxes are links.
+fences drawn as diagrams whose boxes are links, or do something when you click
+them.
 
 <Example>
 
@@ -16,7 +17,8 @@ fences drawn as diagrams whose boxes are links.
 
 ```mermaid
 flowchart LR
-  md["Markdown"] --> page["A page"]
+  command["devpage docs"] --> page["A page"]
+  click command href "action:copy?text=devpage%20docs" "Copy the command"
   click page href "../boxes/viewer/on-the-page/diagrams/README.md" "Diagrams"
 ```
 

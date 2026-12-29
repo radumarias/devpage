@@ -46,8 +46,28 @@ globalThis.URL = class URL {
 "#;
 
 /// Defines the one function the engine calls: `__devpageDraw`, a diagram's
-/// source to its SVG.
-const DRAW: &str = "globalThis.__devpageDraw = (source) => pele.render(source).svg;";
+/// source to its SVG. The schemes are the ones pele keeps by itself, and
+/// `action:`, which the page script runs instead of following.
+///
+/// pele decodes a target's `%xx`, which would end an action's `text=a%26b` at
+/// its `&`: an action's `%` goes through pele as a private-use character, and
+/// comes back in its `href`. A source that doesn't draw is drawn as written,
+/// so the error quotes it so.
+const DRAW: &str = r##"
+globalThis.__devpageDraw = (source) => {
+  const linkSchemes = ["http", "https", "mailto", "tel", "action"];
+  const swap = (text, from, to) => text.split(from).join(to);
+  const kept = source.replace(/\bclick\s+[^\s"]+\s+(?:href\s+)?"action:[^"]*/gi, (line) => swap(line, "%", "\uE000"));
+  if (kept === source) return pele.render(source, { linkSchemes }).svg;
+  let svg;
+  try {
+    svg = pele.render(kept, { linkSchemes }).svg;
+  } catch {
+    return pele.render(source, { linkSchemes }).svg;
+  }
+  return svg.replace(/ href="action:[^"]*/gi, (href) => swap(href, "\uE000", "%"));
+};
+"##;
 
 /// How long one drawing may take, and how much memory the runtime may hold.
 #[derive(Clone, Copy, Debug)]
@@ -473,12 +493,12 @@ mod tests {
         let engine = Engine::start(Limits::SERVER);
         let svg = one(
             &engine,
-            "flowchart LR\n  a[A] --> b[B] --> c[C]\n  click a href \"action:copy?text=x%20y&z=1\" \"Copy it\"\n  click b href \"mailto:a@example.com\"\n  click c href \"javascript:alert(1)\"\n",
+            "flowchart LR\n  a[A] --> b[B] --> c[C]\n  click a href \"action:copy?text=x%20y%26%2B&z=1\" \"Copy it\"\n  click b href \"mailto:a@example.com\"\n  click c href \"javascript:alert(1)\"\n",
         )
         .unwrap();
         assert!(
             svg.contains(
-                "<a href=\"action:copy?text=x%20y&amp;z=1\" rel=\"noopener\"><title>Copy it</title>"
+                "<a href=\"action:copy?text=x%20y%26%2B&amp;z=1\" rel=\"noopener\"><title>Copy it</title>"
             ),
             "{svg}"
         );
@@ -486,6 +506,13 @@ mod tests {
         assert!(svg.contains("<a href=\"mailto:a@example.com\""), "{svg}");
         assert!(!svg.contains("javascript:"), "{svg}");
         assert!(svg.contains("data-id=\"a\""), "{svg}");
+        // A mistake on an action's line is quoted as it was written.
+        let error = one(
+            &engine,
+            "flowchart LR\n  a\n  click a href \"action:copy?text=x%26\" oops oops\n",
+        )
+        .unwrap_err();
+        assert!(error.contains("text=x%26"), "{error}");
     }
 
     #[test]

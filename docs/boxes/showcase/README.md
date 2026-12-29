@@ -55,11 +55,12 @@ action. Each row is one slide.
 | 9 | You never wait for the agent. | a running agent task beside the project’s test results | an extension gives the agent a test runner, streams results to the panel and wakes the assistant at completion |
 | 10 | An Office suite for developers. | four tiles: site, doc, slides, design, each "like" its office app | every kind of document, as files |
 | 11 | Designs, as code. | one real line of `checkout.design` beside the live prototype, in its own fonts, light or dark with the deck | screens the agent writes and you click |
-| 12 | Your agent sees its work. | slide 5 as a PNG, and the agent saying what it fixed | every slide and design is an image; links and diagrams are checked |
-| 13 | Share it anywhere. | PDF, video, team-site and phone tiles, the phone showing a page with its sidebar behind a button | people outside the repo get it too, on any screen |
-| 14 | Publish. Get a link. | `devpage publish` twice beside the link's page, showing version 2 | a document with no repository gets a link that always shows its latest version, and keeps every old one |
-| 15 | One more thing. | the deck's folder and `devpage video` | this talk is files, and so is its video |
-| 16 | Try it today. | the two commands | the action |
+| 12 | Click the diagram. | a real Mermaid diagram of three boxes: one copies the command, one checks itself off, one opens the slide to try it | a diagram in Markdown can do things, not only show them |
+| 13 | Your agent sees its work. | slide 5 as a PNG, and the agent saying what it fixed | every slide and design is an image; links and diagrams are checked |
+| 14 | Share it anywhere. | PDF, video, team-site and phone tiles, the phone showing a page with its sidebar behind a button | people outside the repo get it too, on any screen |
+| 15 | Publish. Get a link. | `devpage publish` twice beside the link's page, showing version 2 | a document with no repository gets a link that always shows its latest version, and keeps every old one |
+| 16 | One more thing. | the deck's folder and `devpage video` | this talk is files, and so is its video |
+| 17 | Try it today. | the two commands | the action |
 
 ## Rules for every slide
 

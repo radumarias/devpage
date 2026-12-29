@@ -373,6 +373,52 @@ narrow.addEventListener("change", () => {
   if (!narrow.matches) setNavigator(false);
 });
 
+// ---- Diagram actions ------------------------------------------------------
+// A Mermaid `click node href "action:name?key=value"` line makes the node do
+// something on the page instead of opening a link: the vendored
+// mermaid-actions runs it. A page with such a node loads the library once it
+// is shown, so the click itself waits for nothing; any other page never does.
+const ACTION = '.diagram a[href^="action:" i]';
+let diagramActions = null;
+function loadActions() {
+  // build.rs rewrites the address to mermaid-actions.js's content address.
+  diagramActions ??= import("/__devpage/mermaid-actions.js").then((library) => {
+    const box = document.createElement("div");
+    box.className = "devpage-toast";
+    box.setAttribute("role", "status");
+    document.body.append(box);
+    return { ...library, toast: library.toaster(box) };
+  });
+  return diagramActions;
+}
+
+function prepareActions(root = document) {
+  const links = root.querySelectorAll(ACTION);
+  // On paper an action can't run, so its node is no link.
+  if (print) for (const link of links) link.removeAttribute("href");
+  else if (links.length) loadActions().catch(actionsFailed);
+}
+
+const actionsFailed = (error) => console.error("devpage: a diagram's action couldn't run", error);
+
+document.addEventListener("click", async (event) => {
+  const link = event.target.closest?.(ACTION);
+  if (!link) return;
+  event.preventDefault();
+  // An action names an element of its own page, chapter or slide by the id
+  // its file gives it; in a doc of several chapters the page's id has the
+  // chapter's before it.
+  const section = link.closest("[data-source]");
+  const getElementById = (id) =>
+    [...section.querySelectorAll("[id]")].find((el) => el.id === id || el.id === `${section.id}--${id}`) ?? null;
+  try {
+    const { run, nodeIdOf, toast } = await loadActions();
+    run(link.getAttribute("href"), nodeIdOf(link)?.el ?? null, { root: section, doc: { getElementById }, toast });
+  } catch (error) {
+    actionsFailed(error);
+  }
+});
+
 // Embedded designs are drawn by the design script, loaded only once a page
 // has one: it starts every canvas not yet drawn and stops those gone — on
 // every page after that, so leaving the last design closes its stream.
@@ -640,6 +686,7 @@ async function swap(url, how, generation, signal) {
   showSlide();
   markBroken(page);
   fitDiagrams(page);
+  prepareActions(page);
   if (how === "live") scrollTo(scrollX, scroll);
   else if (how === "traverse" && typeof history.state?.scrollY === "number") scrollTo(0, history.state.scrollY);
   else if (!toFragment(url.hash)) scrollTo(0, 0);
@@ -1560,6 +1607,7 @@ Promise.all([mountWidgets(document).catch((error) => console.error(error)), side
   drawDesigns();
   markBroken(document);
   fitDiagrams();
+  prepareActions();
   showSlide();
   if (!print && typeof history.state?.scrollY === "number") scrollTo(0, history.state.scrollY);
   if (!print) landHandedOver();

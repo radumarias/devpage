@@ -391,6 +391,10 @@ A broken link, a missing chapter or slide, a Topics entry pointing nowhere, an i
 
 A fenced code block whose language is `mermaid`, drawn by the server as SVG in the page's HTML. See [Diagrams](../on-the-page/diagrams/README.md).
 
+## diagram action
+
+What a diagram's node does on the page when it is clicked, written as the `action:` target of its Mermaid `click` line: copy a text, check the node off, or show an element. See [Nodes that do something](../on-the-page/diagrams/README.md#nodes-that-do-something).
+
 ## diagram engine
 
 pele running in QuickJS on a thread of its own in the server, with a cache of what it drew and limits on each drawing's time and memory (`core/src/diagrams.rs`). See [The diagram engine](../on-the-page/diagrams/README.md#the-diagram-engine).

@@ -200,6 +200,20 @@ address and words to the new page in the tab's session storage, and the new
 page lands on them once it is ready. Every link followed, Escape, and back or
 forward to another address take the marks out.
 
+## Diagram actions
+
+A second click listener handles a diagram node whose target is an
+[action](../../../../on-the-page/diagrams/README.md#nodes-that-do-something),
+before the one for links sees it: it stops the browser from following the
+`action:` address and has the
+[vendored mermaid-actions](../../../../on-the-page/diagrams/vendored-mermaid-actions/README.md)
+run it, with the node and with the page, chapter or slide the node is on.
+`prepareActions` imports that library as soon as a page holding an action is
+shown — on load and in a swap's commit — so a click waits for nothing, which
+copying needs: a browser lets a page write the clipboard only right after a
+click. In print mode it takes the address off those nodes instead, so a PDF has no
+link that leads nowhere.
+
 ## The theme
 
 It keeps the theme the page's head chose current: a click on

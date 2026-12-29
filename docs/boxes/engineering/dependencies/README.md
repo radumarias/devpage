@@ -237,9 +237,11 @@ fails when the fingerprint no longer matches the sources
 Licences are as each crate's own `Cargo.toml` declares them. devpage itself
 is MIT — see [Installing devpage](../../../installing.md#licence).
 
-Four more pieces of third-party work are built into the binary but aren't
+Five more pieces of third-party work are built into the binary but aren't
 crates: the [vendored pele bundle](../../viewer/on-the-page/diagrams/vendored-pele/README.md), the
-JavaScript that draws diagrams; the [vendored React bundle](../../viewer/on-the-page/widgets/how-widgets-run/vendored-react/README.md),
+JavaScript that draws diagrams; the [vendored mermaid-actions
+library](../../viewer/on-the-page/diagrams/vendored-mermaid-actions/README.md) (Apache 2.0),
+which runs what a diagram's node does; the [vendored React bundle](../../viewer/on-the-page/widgets/how-widgets-run/vendored-react/README.md),
 which widgets run with; the [vendored icons](../../viewer/write/organizing-navigation/vendored-icons/README.md),
 Lucide's icon set (ISC) and GitHub's mark (CC0); and the Inter typeface —
 regular, medium, semibold and bold, in `design/fonts/` — which the design

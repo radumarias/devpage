@@ -41,6 +41,7 @@
         "viewerRuntime",
         "browserHarness",
         "{workspaceRoot}/src/drive/browser_tests/page_script.rs",
+        "{workspaceRoot}/core/assets/vendor/mermaid-actions.js",
         "widgetTestSupport",
         "deckFixtures",
         "designRenderer",

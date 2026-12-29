@@ -674,9 +674,11 @@ async fn a_diagram_s_actions_run_on_the_page_and_load_only_where_there_is_one() 
     let plain = text(&page, stroke).await;
     click_node(&page, "tick").await;
     until_is(&page, ticked, "true").await;
-    page.evaluate("document.querySelector('.diagram').dispatchEvent(new MouseEvent('mouseout', { bubbles: true })); 0")
+    // The pointer off the node, whose border a hover colors too.
+    page.move_mouse(chromiumoxide::layout::Point::new(1.0, 1.0))
         .await
         .unwrap();
+    until(&page, "!document.querySelector('[data-id=tick]:hover')").await;
     assert_ne!(text(&page, stroke).await, plain, "a ticked node looks it");
     // The keyboard does what the mouse does.
     page.evaluate("document.querySelector('[data-id=tick] a').focus()")
@@ -729,7 +731,11 @@ async fn an_action_shows_the_block_of_its_own_chapter() {
         .unwrap();
     until(&page, "document.querySelectorAll('details')[1].open").await;
     assert_eq!(
-        text(&page, "String(document.querySelectorAll('details')[0].open)").await,
+        text(
+            &page,
+            "String(document.querySelectorAll('details')[0].open)"
+        )
+        .await,
         "false"
     );
     browser.close().await.ok();

@@ -46,7 +46,9 @@ back with a space as `%20` and `/` as the path of a bare host, as a browser's
 would. Nothing else of the browser is there; pele finds no canvas to measure
 text with and sizes labels from its own table of character widths.
 
-One function of the bundle is used: `pele.render(source)` returns an object
+One function of the bundle is used: `pele.render(source, options)`, whose one
+option is the link schemes to keep — pele's own four and `action:`
+([Nodes that do something](../README.md#nodes-that-do-something)) — returns an object
 whose `svg` string goes into the page, and a thrown error becomes the
 [diagram error block](../README.md#when-a-diagram-fails) and a
 [problem](../README.md#checking-diagrams-before-committing). The
