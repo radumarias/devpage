@@ -11,7 +11,7 @@ flowchart LR
 </Slide>
 
 <Notes delivery="Playful, inviting the audience to try it.">
-This diagram is a few lines of text in the slide's file. And it does things.
-Click one of the first two boxes, and its command is copied. Click the last
-one, and it is checked off. You can put this in any page.
+This diagram is a few lines of text, and it does things. Click one of the
+first two boxes, and its command is copied. Click the last one, and it is
+checked off. You can put this in any page.
 </Notes>

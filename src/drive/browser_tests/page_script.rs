@@ -641,7 +641,7 @@ async fn a_diagram_s_actions_run_on_the_page_and_load_only_where_there_is_one() 
         "# Home\n\n```mermaid\nflowchart LR\n  a --> b\n  click b href \"acts.md\"\n```\n",
         &[(
             "docs/acts.md",
-            "# Acts\n\n```mermaid\nflowchart LR\n  copy --> tick --> show --> odd\n  click copy href \"action:copy?text=npm%20test%20%26%26%20echo%20ok\" \"Copy\"\n  click tick href \"action:toggle?class=checked\" \"Done\"\n  click show href \"action:show?id=steps\" \"Steps\"\n  click odd href \"action:nope\"\n```\n\n<details id=\"all\">\n<summary>All</summary>\n\n<details id=\"steps\">\n<summary>Steps</summary>\n\nOne.\n\n</details>\n\n</details>\n",
+            "# Acts\n\n```mermaid\nflowchart LR\n  copy --> tick --> show --> odd\n  click copy href \"action:copy?text=npm%20test%20%26%26%20echo%20ok\" \"Copy\"\n  click tick href \"action:toggle?class=checked\" \"Done\"\n  style tick stroke:#f00\n  click show href \"action:show?id=steps\" \"Steps\"\n  click odd href \"action:nope\"\n```\n\n<details id=\"all\">\n<summary>All</summary>\n\n<details id=\"steps\">\n<summary>Steps</summary>\n\nOne.\n\n</details>\n\n</details>\n",
         )],
     );
     let (mut browser, page, answered) = open_logged(&dir, "/docs/README.md").await;
@@ -664,11 +664,11 @@ async fn a_diagram_s_actions_run_on_the_page_and_load_only_where_there_is_one() 
     until_is(&page, TOLD, "Copied: npm test && echo ok").await;
     assert_eq!(text(&page, "window.copied").await, "npm test && echo ok");
 
-    let ticked = "String(document.querySelector('[data-id=tick]').classList.contains('checked'))";
+    let ticked = "(() => { const node = document.querySelector('[data-id=tick]'); return node.classList.contains('checked') + ' ' + node.querySelector('a').getAttribute('aria-pressed'); })()";
     let stroke = "getComputedStyle(document.querySelector('[data-id=tick] rect')).stroke";
     let plain = text(&page, stroke).await;
     click_node(&page, "tick").await;
-    until_is(&page, ticked, "true").await;
+    until_is(&page, ticked, "true true").await;
     // The pointer off the node, whose border a hover colors too.
     page.move_mouse(chromiumoxide::layout::Point::new(1.0, 1.0))
         .await
@@ -685,7 +685,7 @@ async fn a_diagram_s_actions_run_on_the_page_and_load_only_where_there_is_one() 
         .press_key("Enter")
         .await
         .unwrap();
-    until_is(&page, ticked, "false").await;
+    until_is(&page, ticked, "false false").await;
 
     click_node(&page, "show").await;
     // The one around it is opened too, or it would show nothing.

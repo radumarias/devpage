@@ -30,16 +30,11 @@ its content address — see
 The [page script](../../../write/writing-a-document/live-updates/page-script/README.md#diagram-actions)
 imports it on a page that holds an action, and never on any other.
 
-One of its functions is used: `run`, which reads an `action:` address and
-calls the action it names. The three actions, `copy`, `toggle` and `show`, are
-the library's own; the click, and the line saying what happened, are the page
-script's.
-
-**What pele does to the target.** pele leaves out a target whose scheme it
-isn't told to keep, and decodes the ones it keeps. The
-[diagram engine](../README.md#the-diagram-engine) has it keep `action:`, and
-puts each action in the drawing as it was written (`DRAW` in
-`core/src/diagrams.rs`).
+Two of its functions are used: `run`, which reads an `action:` address and
+calls the action it names, and `register`, with which the page script puts its
+own `toggle` in place of the library's, to tell a screen reader whether the
+node is checked. `copy` and `show` are the library's own; the click, and the
+line saying what happened, are the page script's.
 
 **What devpage adds.** An action finds an element by the id its file gives it.
 In a doc of several chapters the page's ids carry the chapter's name, so the

@@ -379,17 +379,35 @@ narrow.addEventListener("change", () => {
 // mermaid-actions runs it. A page that holds such a node loads the library as
 // it opens, so the click itself waits for nothing; any other page never does.
 const ACTION = '.diagram a[href^="action:" i]';
+// build.rs rewrites the address to mermaid-actions.js's content address.
+const ACTIONS = "/__devpage/mermaid-actions.js";
 let diagramActions = null;
+let failedLoads = 0;
 function loadActions() {
   // There before it says anything: a screen reader announces what changes in it.
   toastBox();
-  // build.rs rewrites the address to mermaid-actions.js's content address.
-  diagramActions ??= import("/__devpage/mermaid-actions.js").catch((error) => {
-    // The next click asks again.
-    diagramActions = null;
-    throw error;
-  });
+  diagramActions ??= import(failedLoads ? `${ACTIONS}?${failedLoads}` : ACTIONS).then(
+    (library) => {
+      library.register("toggle", toggleNode);
+      return library;
+    },
+    (error) => {
+      // The next click asks again, at an address no browser remembers failing.
+      diagramActions = null;
+      failedLoads += 1;
+      throw error;
+    },
+  );
   return diagramActions;
+}
+
+// The library's own toggle, telling a screen reader too: the node's link is
+// from then on a button, pressed or not.
+function toggleNode(params, node) {
+  const on = node.classList.toggle(params.get("class"));
+  const link = node.querySelector("a");
+  link.setAttribute("role", "button");
+  link.setAttribute("aria-pressed", on);
 }
 
 // Before the widgets mount, so an action in a tab not open yet counts too.
@@ -430,7 +448,7 @@ window.addEventListener("beforeprint", () => {
 });
 
 // One line at the bottom of the window that says what happened, gone after a
-// while unless the pointer is on it, to select its text.
+// while unless the pointer is on it or its text is being selected.
 let toastTimer = 0;
 function toastBox() {
   let box = document.querySelector(".devpage-toast");
@@ -446,8 +464,13 @@ function toast(message) {
   const box = toastBox();
   box.textContent = message;
   box.classList.add("on");
+  const hide = () => {
+    const selection = getSelection();
+    if (!selection.isCollapsed && box.contains(selection.anchorNode)) toastTimer = setTimeout(hide, 1000);
+    else box.classList.remove("on");
+  };
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => box.classList.remove("on"), 4000);
+  toastTimer = setTimeout(hide, 5000);
 }
 
 // Embedded designs are drawn by the design script, loaded only once a page

@@ -199,6 +199,9 @@ devpage runs pele in QuickJS, a JavaScript engine compiled into the binary
   block — all of a page's diagrams handed to the engine at once. Everything
   that renders Markdown goes through it: pages, docs, decks, print mode, and
   `devpage check`, which reads the pages from disk.
+- **Actions.** pele would decode a node's [action](#nodes-that-do-something),
+  so a flowchart's go through it as numbers, and each is put in the drawing
+  as it was written. In any other diagram an action's target is left out.
 - **One thread.** A QuickJS runtime can't move between threads, so one
   thread of its own — the diagram thread — owns it, with pele loaded once,
   and draws each diagram it is sent over a channel; the page being rendered

@@ -46,29 +46,33 @@ globalThis.URL = class URL {
 "#;
 
 /// Defines the one function the engine calls: `__devpageDraw`, a diagram's
-/// source to its SVG. The schemes are the ones pele keeps by itself, and
-/// `action:`, which the page script runs instead of following.
+/// source to its SVG.
 ///
-/// pele decodes a target's `%xx` and strips some of its characters, which
-/// would change an action's `text=a%26b`: it is given a number for each
-/// action instead, and the action as written goes in the drawing after. An
-/// error that quotes a number is asked for again with the source as written.
+/// A flowchart's `click` line may name an `action:`, which the page script
+/// runs instead of following. pele decodes a target's `%xx` and strips some
+/// of its characters, which would change an action's `text=a%26b`: it is
+/// given a number for each action instead, and the action as written goes in
+/// the drawing after. Any other diagram is drawn as pele draws it by itself,
+/// and so is a source whose error would quote a number.
 const DRAW: &str = r##"
 globalThis.__devpageDraw = (source) => {
   const actions = [];
   const numbered = source.replace(
-    /(\bclick\s+[^\s"]+\s+(?:href\s+)?")(action:[^"\n]*)(?=")/gi,
-    (_, click, action) => `${click}action:${actions.push(action) - 1}`,
+    /((?:^|;)[ \t]*click\s+[^\s"]+\s+(?:href\s+)?")(action:[^"\n]*)(?=")/gim,
+    (_, click, action) => `${click}action:devpage-${actions.push(action) - 1}`,
   );
-  const linkSchemes = ["http", "https", "mailto", "tel", ...(actions.length ? ["action"] : [])];
-  const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const plain = () => pele.render(source).svg;
+  if (!actions.length) return plain();
+  let svg;
   try {
-    const { svg } = pele.render(numbered, { linkSchemes });
-    return svg.replace(/(?<= href=")action:(\d+)(?=")/g, (_, at) => escape(actions[at]));
+    svg = pele.render(numbered, { linkSchemes: ["http", "https", "mailto", "tel", "action"] }).svg;
   } catch (error) {
-    if (actions.length && /action:\d/.test(error?.message)) pele.render(source, { linkSchemes });
+    if (/action:devpage-/.test(error?.message)) plain();
     throw error;
   }
+  if (!/^<svg [^>]*class="pele pele-flowchart"/.test(svg)) return plain();
+  const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return svg.replace(/(?<= href=")action:devpage-(\d+)(?=")/g, (own, at) => (at in actions ? escape(actions[at]) : own));
 };
 "##;
 
@@ -520,13 +524,27 @@ mod tests {
             "{svg}"
         );
         assert!(svg.contains("\"ACTION:copy?text=%2525\""), "{svg}");
-        // Only a `click` line has an action.
+        // Only a flowchart has actions, and text that reads like one is text.
+        for source in [
+            "C4Context\n  Person(a, \"A\", $link=\"action:copy?text=x\")\n",
+            "classDiagram\n  class A\n  click A href \"action:copy?text=x\"\n",
+        ] {
+            let svg = one(&engine, source).unwrap();
+            assert!(!svg.contains("href=\"action:"), "{svg}");
+        }
         let svg = one(
             &engine,
-            "C4Context\n  Person(a, \"A\", $link=\"action:copy?text=x\")\n",
+            "sequenceDiagram\n  A->>B: click a \"action:copy?text=x\"\n",
         )
         .unwrap();
-        assert!(!svg.contains("action:"), "{svg}");
+        assert!(svg.contains("action:copy?text=x"), "{svg}");
+        // Statements on one line, and a target that looks like devpage's own.
+        let svg = one(
+            &engine,
+            "graph LR; a-->b; click a \"action:show?id=x\"; click b \" action:devpage-7\"",
+        )
+        .unwrap();
+        assert!(svg.contains("href=\"action:show?id=x\""), "{svg}");
         // A mistake on an action's line is quoted as it was written.
         let error = one(
             &engine,
