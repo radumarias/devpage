@@ -384,8 +384,9 @@ const ACTIONS = "/__devpage/mermaid-actions.js";
 let diagramActions = null;
 let failedLoads = 0;
 function loadActions() {
-  // There before it says anything: a screen reader announces what changes in it.
-  toastBox();
+  // There before they say anything: a screen reader announces what changes.
+  statusBox("devpage-toast");
+  statusBox("devpage-said");
   diagramActions ??= import(failedLoads ? `${ACTIONS}?${failedLoads}` : ACTIONS).then(
     (library) => {
       library.register("toggle", toggleNode);
@@ -402,14 +403,18 @@ function loadActions() {
 }
 
 // The library's own toggle, which also tells a screen reader what it did and
-// marks the node as toggled, so a diagram's own class of that name looks as
-// its author has it.
+// marks the node with the class it toggled, so a diagram's own `checked` class
+// looks as its author has it. Only `checked` has a look: another is told to all.
 function toggleNode(params, node) {
   const name = params.get("class");
   if (!name) return toast("This node's action:toggle names no class.");
   const on = node.classList.toggle(name);
-  node.dataset.toggled = "";
-  tell(`${node.querySelector(".pele-label")?.textContent}: ${on ? "" : "not "}${name}`, false);
+  node.dataset.toggled = name;
+  // A label's lines are elements of their own; a shape alone has no label.
+  const lines = [...(node.querySelector(".pele-label")?.childNodes ?? [])].map((line) => line.textContent);
+  const message = `${lines.join(" ") || node.dataset.id}: ${on ? "" : "not "}${name}`;
+  if (name === "checked") statusBox("devpage-said").textContent = message;
+  else toast(message);
 }
 
 // Before the widgets mount, so an action in a tab not open yet counts too.
@@ -456,26 +461,24 @@ window.addEventListener("beforeprint", () => {
   }
 });
 
-// One line at the bottom of the window that says what happened, gone after a
-// while unless the pointer is on it or its text is being selected.
-let toastTimer = 0;
-function toastBox() {
-  let box = document.querySelector(".devpage-toast");
+// What a screen reader announces: `devpage-toast`, a line at the bottom of the
+// window for everyone, or `devpage-said`, for what the page itself shows.
+function statusBox(name) {
+  let box = document.querySelector(`.${name}`);
   if (box) return box;
   box = document.createElement("div");
-  box.className = "devpage-toast";
+  box.className = name;
   box.setAttribute("role", "status");
   document.body.append(box);
   return box;
 }
 
-const toast = (message) => tell(message, true);
-
-// `shown`, or only for a screen reader, when the page itself shows it.
-function tell(message, shown) {
-  const box = toastBox();
+// Gone after a while, unless the pointer is on it or its text is selected.
+let toastTimer = 0;
+function toast(message) {
+  const box = statusBox("devpage-toast");
   box.textContent = message;
-  box.classList.toggle("on", shown);
+  box.classList.add("on");
   const hide = () => {
     const selection = getSelection();
     if (box.matches(":hover") || (!selection.isCollapsed && box.contains(selection.anchorNode))) {

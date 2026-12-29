@@ -57,17 +57,20 @@ globalThis.URL = class URL {
 const DRAW: &str = r##"
 globalThis.__devpageDraw = (source) => {
   const actions = [];
+  // What stands in for an action: nothing the source holds itself.
+  let mark, tries = 0;
+  do mark = `action:devpage${tries++}-`; while (source.includes(mark));
   const numbered = source.replace(
     /((?:^|;)[ \t]*click\s+[^\s"]+\s+(?:href\s+)?"\s*)(action:[^"\n]*)(?=")/gim,
-    (_, click, action) => `${click}action:devpage-${actions.push(action) - 1}`,
+    (_, click, action) => `${click}${mark}${actions.push(action) - 1}`,
   );
   if (!actions.length || pele.detectType(source) !== "flowchart") return pele.render(source).svg;
   const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   try {
     const { svg } = pele.render(numbered, { linkSchemes: ["http", "https", "mailto", "tel", "action"] });
-    return svg.replace(/action:devpage-(\d+)/g, (own, at) => (at in actions ? escape(actions[at]) : own));
+    return svg.replace(new RegExp(`${mark}(\\d+)`, "g"), (_, at) => escape(actions[at]));
   } catch (error) {
-    if (/action:devpage-/.test(error?.message)) pele.render(source);
+    if (error?.message?.includes(mark)) pele.render(source);
     throw error;
   }
 };
@@ -544,6 +547,14 @@ mod tests {
         .unwrap();
         assert!(svg.contains("href=\"action:show?id=x\""), "{svg}");
         assert!(svg.contains("href=\"action:copy?text=x%26y\""), "{svg}");
+        // devpage's stand-in, written by an author, is text.
+        let svg = one(
+            &engine,
+            "flowchart LR\n  a[\"action:devpage0-0\"]\n  click a \"action:copy?text=x\"\n",
+        )
+        .unwrap();
+        assert!(svg.contains(">action:devpage0-0</text>"), "{svg}");
+        assert!(svg.contains("href=\"action:copy?text=x\""), "{svg}");
         let svg = one(
             &engine,
             "---\ntitle: Hello; click a \"action:copy?text=<b>\"\n---\nflowchart LR\n  a\n",

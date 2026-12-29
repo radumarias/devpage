@@ -665,7 +665,7 @@ async fn a_diagram_s_actions_run_on_the_page_and_load_only_where_there_is_one() 
     assert_eq!(text(&page, "window.copied").await, "npm test && echo ok");
 
     // What it did is told to a screen reader, not shown.
-    let ticked = "[document.querySelector('[data-id=tick]').classList.contains('checked'), document.querySelector('.devpage-toast:not(.on)')?.textContent].join()";
+    let ticked = "[document.querySelector('[data-id=tick]').classList.contains('checked'), document.querySelector('.devpage-said').textContent].join()";
     let stroke = "getComputedStyle(document.querySelector('[data-id=tick] rect')).stroke";
     let plain = text(&page, stroke).await;
     click_node(&page, "tick").await;
