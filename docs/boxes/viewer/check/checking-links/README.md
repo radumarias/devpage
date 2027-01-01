@@ -82,7 +82,9 @@ one that doesn't parse, or hits the engine's time or memory limit, is
 reported at its fence's line as `broken diagram — <pele's message>`, and the
 page shows the [error block](../../on-the-page/diagrams/README.md#when-a-diagram-fails)
 where the diagram would be. The targets of a diagram's `click` lines are
-checked as links once it is drawn.
+checked as links once it is drawn, except its
+[actions](../../on-the-page/diagrams/README.md#nodes-that-do-something), which
+aren't checked.
 
 ## In the preview
 

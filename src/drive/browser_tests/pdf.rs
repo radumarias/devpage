@@ -118,7 +118,7 @@ async fn a_printed_doc_shows_each_widgets_first_render() {
             ),
             (
                 "docs/design/one.md",
-                "# One\n\n<Tabs>\n<Tab title=\"First\">\n\nshown on paper\n\n</Tab>\n<Tab title=\"Second\">\n\nonly on screen\n\n</Tab>\n</Tabs>\n\n<Terminal>\n\n```\n$ echo a long line\n```\n\n</Terminal>\n\n```mermaid\nflowchart LR\n  paper[On paper] --> web\n  click paper href \"https://example.com/drawn-on-the-server\"\n```\n",
+                "# One\n\n<Tabs>\n<Tab title=\"First\">\n\nshown on paper\n\n</Tab>\n<Tab title=\"Second\">\n\nonly on screen\n\n</Tab>\n</Tabs>\n\n<Terminal>\n\n```\n$ echo a long line\n```\n\n</Terminal>\n\n```mermaid\nflowchart LR\n  paper[On paper] --> web\n  click paper href \"https://example.com/drawn-on-the-server\"\n  click web href \"action:copy?text=not-on-paper\"\n```\n",
             ),
         ],
     );
@@ -162,6 +162,11 @@ async fn a_printed_doc_shows_each_widgets_first_render() {
     assert!(
         String::from_utf8_lossy(&pdf).contains("https://example.com/drawn-on-the-server"),
         "the diagram's link in the PDF"
+    );
+    // An action does nothing on paper, so it is no link there.
+    assert!(
+        !String::from_utf8_lossy(&pdf).contains("action:copy"),
+        "an action's link in the PDF"
     );
     std::fs::remove_dir_all(&dir).ok();
 }

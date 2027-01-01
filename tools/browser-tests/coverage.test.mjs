@@ -11,6 +11,7 @@ const selections = [
   [['assets/video.js'], ['video'], false],
   [['src/drive/slide_png.rs'], ['slide-png', 'video'], false],
   [['core/assets/widgets/DevpageSidebar.tsx'], ['sidebar'], false],
+  [['core/assets/vendor/mermaid-actions.js'], ['page-script'], false],
   [['docs/talks/devpage/title.md'], ['page-script', 'pdf'], false],
   [['tests/fixtures/sync-design/alpha.md'], ['page-script', 'pdf'], false],
   [['docs/designs/checkout/fonts/Figtree/Figtree-Variable.ttf'], ['canvas', 'page-script', 'pdf'], false],

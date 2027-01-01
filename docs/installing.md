@@ -204,5 +204,6 @@ itself sends it uncompressed).
 devpage is released under the [MIT licence](../LICENSE). Third-party code built
 into the binary keeps its own licence: the
 [crates devpage depends on](boxes/engineering/dependencies/README.md) and the
-[vendored pele bundle](boxes/viewer/on-the-page/diagrams/vendored-pele/README.md), whose MIT licence
-ships beside it.
+[vendored pele bundle](boxes/viewer/on-the-page/diagrams/vendored-pele/README.md) and
+[mermaid-actions library](boxes/viewer/on-the-page/diagrams/vendored-mermaid-actions/README.md),
+whose licences, MIT and Apache 2.0, ship beside them.

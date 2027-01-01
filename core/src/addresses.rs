@@ -143,6 +143,7 @@ mod tests {
             String::from_utf8(asset.identity.to_vec()).unwrap()
         };
         assert!(text("devpage.js").contains(&address(Owned::Asset("design.js"))));
+        assert!(text("devpage.js").contains(&address(Owned::Asset("mermaid-actions.js"))));
         let design = text("design.js");
         assert!(design.contains(&address(Owned::Asset("design-engine.js"))));
         assert!(design.contains(&address(Owned::Asset("design-engine.wasm"))));

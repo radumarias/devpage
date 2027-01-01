@@ -414,6 +414,7 @@ In Chrome:
 ### `diagrams`
 
 - A flowchart drawn to SVG with its `click` links, its tooltip as their title, an `https://` target kept through the engine's `URL`, and its colors left as `--pele-*` variables.
+- An action's target kept on its node as written, its `%xx` too, a scheme pele doesn't keep left out, and a mistake on an action's line quoted as written.
 - pele's error as the diagram's — a parse error, no diagram type — and the engine drawing the next one.
 - A diagram drawn before, or one pele rejected, coming from the cache; only new ones sent to the thread.
 - A diagram past the time limit failing with how long it may take, and not kept, so it is tried again.
@@ -553,7 +554,7 @@ In Chrome:
 - The fixture doc printed on A4.
 - A doc embedding a design with problems printed without waiting for it.
 - The devpage talk one 16:9 page per slide.
-- A printed doc showing each widget's first render, terminal lines wrapping on paper, and its diagram on paper with its node's link in the PDF.
+- A printed doc showing each widget's first render, terminal lines wrapping on paper, and its diagram on paper with its node's link in the PDF, an action's left out.
 
 ### The page script
 
@@ -563,6 +564,9 @@ In Chrome:
 - The navbar's dropdown by click and keyboard, its highlight following an in-place link.
 - The theme selector following the system until clicked, then switching every token and remembering the theme across a reload.
 - A diagram, served drawn, its shapes taking the theme's `--surface` in light and again in dark after the switch, and its node's link opening the page in place.
+- A diagram's actions by mouse and by keyboard: a text copied whole and said so, a node checked off and back, a `<details>` opened, an unknown action named; the library fetched once, by a page swapped in that has an action, and never by one that has none.
+- An action in a tab not open yet having its library loaded with the page, and a library that didn't load said so and asked for again on the next click.
+- An action showing the block of its own chapter in a doc, and a slide's actions clicked on the scaled stage, the slide staying where it is, even when what one opens is off the stage.
 - The navbar's links moving into the one menu, the navigator, on a narrow screen.
 - A deck's keys; a slide change, and back, fetching nothing with a slide shown in every frame.
 - A doc's outline click scrolling without a fetch.

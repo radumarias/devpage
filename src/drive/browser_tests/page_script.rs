@@ -611,6 +611,231 @@ async fn a_diagram_comes_drawn_follows_the_theme_and_its_nodes_are_links() {
     browser.close().await.ok();
 }
 
+/// Keeps what the page copies in `window.copied`: headless Chrome's own
+/// clipboard is one for every test running.
+const CLIPBOARD: &str = "Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => { window.copied = text; } } }); 0";
+
+/// Clicks diagram node `id` with the mouse, where the reader sees it.
+async fn click_node(page: &Page, id: &str) {
+    let [x, y]: [f64; 2] = eval(
+        page,
+        &format!(
+            "(() => {{ const box = document.querySelector('.slide.shown [data-id=\"{id}\"], article [data-id=\"{id}\"]').getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; }})()"
+        ),
+    )
+    .await;
+    page.click(chromiumoxide::layout::Point::new(x, y))
+        .await
+        .unwrap();
+}
+
+/// What the page last told the reader, once it shows.
+const TOLD: &str = "document.querySelector('.devpage-toast.on')?.textContent ?? ''";
+
+/// Drives chrome-headless-shell; run with `cargo test --bin devpage -- --ignored browser_tests::page_script::`.
+#[tokio::test]
+#[ignore]
+async fn a_diagram_s_actions_run_on_the_page_and_load_only_where_there_is_one() {
+    let dir = widget_folder(
+        "diagram-actions",
+        "# Home\n\n```mermaid\nflowchart LR\n  a --> b\n  click b href \"acts.md\"\n```\n",
+        &[(
+            "docs/acts.md",
+            "# Acts\n\n```mermaid\nflowchart LR\n  copy --> tick --> show --> odd\n  click copy href \"action:copy?text=npm%20test%20%26%26%20echo%20ok\" \"Copy\"\n  click tick href \"action:toggle?class=checked\" \"Done\"\n  style tick stroke:#f00\n  click show href \"action:show?id=steps\" \"Steps\"\n  click odd href \"action:nope\"\n```\n\n<details id=\"all\">\n<summary>All</summary>\n\n<details id=\"steps\">\n<summary>Steps</summary>\n\nOne.\n\n</details>\n\n</details>\n",
+        )],
+    );
+    let (mut browser, page, answered) = open_logged(&dir, "/docs/README.md").await;
+    let library = |asked: &[(String, u16)]| {
+        asked
+            .iter()
+            .filter(|(path, _)| path.contains("mermaid-actions"))
+            .count()
+    };
+    let asked = settled(&page, &answered, 0).await;
+    assert_eq!(library(&asked), 0, "a page with no action loads nothing");
+    // The page with actions is swapped in place, and brings the library.
+    page.evaluate("load(new URL('acts.md', location.href), 'push')")
+        .await
+        .unwrap();
+    testing::until_answered(&answered, |path| path.contains("mermaid-actions"), 1).await;
+    page.evaluate(CLIPBOARD).await.unwrap();
+
+    click_node(&page, "copy").await;
+    until_is(&page, TOLD, "Copied: npm test && echo ok").await;
+    assert_eq!(text(&page, "window.copied").await, "npm test && echo ok");
+
+    // What it did is told to a screen reader, not shown.
+    let ticked = "[document.querySelector('[data-id=tick]').classList.contains('checked'), document.querySelector('.devpage-said').textContent].join()";
+    let stroke = "getComputedStyle(document.querySelector('[data-id=tick] rect')).stroke";
+    let plain = text(&page, stroke).await;
+    click_node(&page, "tick").await;
+    until_is(&page, ticked, "true,tick: checked").await;
+    // The pointer off the node, whose border a hover colors too.
+    page.move_mouse(chromiumoxide::layout::Point::new(1.0, 1.0))
+        .await
+        .unwrap();
+    until(&page, "!document.querySelector('[data-id=tick]:hover')").await;
+    assert_ne!(text(&page, stroke).await, plain, "a ticked node looks it");
+    // The keyboard does what the mouse does.
+    page.evaluate("document.querySelector('[data-id=tick] a').focus()")
+        .await
+        .unwrap();
+    page.find_element("[data-id=tick] a")
+        .await
+        .unwrap()
+        .press_key("Enter")
+        .await
+        .unwrap();
+    until_is(&page, ticked, "false,tick: not checked").await;
+
+    click_node(&page, "show").await;
+    // The one around it is opened too, or it would show nothing.
+    until(
+        &page,
+        "document.getElementById('steps').open && document.getElementById('all').open",
+    )
+    .await;
+    click_node(&page, "odd").await;
+    until_is(&page, TOLD, "Unknown action: nope").await;
+    // No click left the page, and the library came once.
+    assert_eq!(text(&page, "location.pathname").await, "/docs/acts.md");
+    assert_eq!(library(&settled(&page, &answered, 0).await), 1);
+    browser.close().await.ok();
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// Drives chrome-headless-shell; run with `cargo test --bin devpage -- --ignored browser_tests::page_script::`.
+#[tokio::test]
+#[ignore]
+async fn an_action_in_a_closed_tab_is_ready_and_a_failed_library_is_asked_for_again() {
+    use chromiumoxide::cdp::browser_protocol::network::{
+        BlockPattern, EnableParams, SetBlockedUrLsParams,
+    };
+    let dir = widget_folder(
+        "tab-actions",
+        "# W\n\n<Tabs>\n<Tab title=\"One\">\n\nfirst\n\n</Tab>\n<Tab title=\"Two\">\n\n```mermaid\nflowchart LR\n  a\n  click a href \"action:copy?text=x\"\n```\n\n</Tab>\n</Tabs>\n",
+        &[],
+    );
+    let (mut browser, page, answered) = open_logged(&dir, "/docs/README.md").await;
+    // The tab isn't open yet, and the library is there for it.
+    testing::until_answered(&answered, |path| path.contains("mermaid-actions"), 1).await;
+    // The same page while the library can't be had.
+    page.execute(EnableParams::default()).await.unwrap();
+    let library = |block: bool| {
+        let pattern = BlockPattern::new("*://*:*/__devpage/mermaid-actions.*", block);
+        SetBlockedUrLsParams::builder().url_pattern(pattern).build()
+    };
+    page.execute(library(true)).await.unwrap();
+    page.reload().await.unwrap();
+    testing::loaded(&page).await;
+    page.evaluate(CLIPBOARD).await.unwrap();
+    page.evaluate("[...document.querySelectorAll('.tabs button')][1].click()")
+        .await
+        .unwrap();
+    until(&page, "document.querySelector('[data-id=a] a')").await;
+    click_node(&page, "a").await;
+    until_is(
+        &page,
+        TOLD,
+        "This can't be done now: devpage didn't answer.",
+    )
+    .await;
+    page.execute(library(false)).await.unwrap();
+    click_node(&page, "a").await;
+    until_is(&page, TOLD, "Copied: x").await;
+    browser.close().await.ok();
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// Drives chrome-headless-shell; run with `cargo test --bin devpage -- --ignored browser_tests::page_script::`.
+#[tokio::test]
+#[ignore]
+async fn an_action_shows_the_block_of_its_own_chapter() {
+    let chapter = |name: &str| {
+        format!(
+            "# {name}\n\n```mermaid\nflowchart LR\n  {name}\n  click {name} href \"action:show?id=more\"\n```\n\n<details id=\"more\">\n<summary>More</summary>\n\n{name}\n\n</details>\n"
+        )
+    };
+    let dir = widget_folder(
+        "chapter-actions",
+        "# W\n",
+        &[
+            (
+                "docs/guide/devpage.yml",
+                "kind: doc\ntitle: D\nchapters: [one.md, two.md]\n",
+            ),
+            ("docs/guide/one.md", &chapter("one")),
+            ("docs/guide/two.md", &chapter("two")),
+        ],
+    );
+    let (mut browser, page) = open(&dir, "/docs/guide/devpage.yml").await;
+    // The chapters' ids carry their names in a doc; the action's is as written.
+    page.evaluate("document.querySelector('[data-id=two] a').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))")
+        .await
+        .unwrap();
+    until(&page, "document.querySelectorAll('details')[1].open").await;
+    assert_eq!(
+        text(
+            &page,
+            "String(document.querySelectorAll('details')[0].open)"
+        )
+        .await,
+        "false"
+    );
+    browser.close().await.ok();
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// Drives chrome-headless-shell; run with `cargo test --bin devpage -- --ignored browser_tests::page_script::`.
+#[tokio::test]
+#[ignore]
+async fn a_slides_diagram_runs_its_actions_and_keeps_the_slide() {
+    let dir = widget_folder(
+        "slide-actions",
+        "# W\n",
+        &[
+            (
+                "docs/talk.yml",
+                "kind: slides\ntitle: T\nslides: [one.md, two.md]\n",
+            ),
+            ("docs/one.md", "# One\n"),
+            (
+                "docs/two.md",
+                "# Two\n\n```mermaid\nflowchart LR\n  run --> done --> more\n  click run href \"action:copy?text=cargo%20test\"\n  click done href \"action:toggle?class=checked\"\n  click more href \"action:show?id=more\"\n```\n\n<div style=\"height: 460px\"></div>\n\n<details id=\"more\">\n<summary>More</summary>\n\n<div style=\"height: 900px\">far</div>\n\n</details>\n",
+            ),
+        ],
+    );
+    let (mut browser, page) = open(&dir, "/docs/talk.yml#2").await;
+    page.evaluate(CLIPBOARD).await.unwrap();
+    // The stage is scaled to the window: each click lands where it is seen.
+    click_node(&page, "run").await;
+    until_is(&page, TOLD, "Copied: cargo test").await;
+    click_node(&page, "done").await;
+    until(
+        &page,
+        "document.querySelector('[data-id=done]').classList.contains('checked')",
+    )
+    .await;
+    // What it opens is off the stage, and the slide stays where it is.
+    let stage = "(() => { const at = document.querySelector('.slide.shown h1').getBoundingClientRect(); return [at.x, at.y].join(); })()";
+    let before = text(&page, stage).await;
+    click_node(&page, "more").await;
+    until(&page, "document.getElementById('more').open").await;
+    // Its outline goes once the smooth scroll, had there been one, is over.
+    until(&page, "!document.querySelector('.flash')").await;
+    assert_eq!(text(&page, stage).await, before);
+    assert_eq!(
+        text(
+            &page,
+            "document.querySelector('.slide.shown').dataset.slide + location.hash"
+        )
+        .await,
+        "2#2"
+    );
+    browser.close().await.ok();
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 /// Drives chrome-headless-shell; run with `cargo test --bin devpage -- --ignored browser_tests::page_script::`.
 #[tokio::test]
 #[ignore]

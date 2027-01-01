@@ -373,6 +373,126 @@ narrow.addEventListener("change", () => {
   if (!narrow.matches) setNavigator(false);
 });
 
+// ---- Diagram actions ------------------------------------------------------
+// A Mermaid `click node href "action:name?key=value"` line makes the node do
+// something on the page instead of opening a link: the vendored
+// mermaid-actions runs it. A page that holds such a node loads the library as
+// it opens, so the click itself waits for nothing; any other page never does.
+const ACTION = '.diagram a[href^="action:" i]';
+// build.rs rewrites the address to mermaid-actions.js's content address.
+const ACTIONS = "/__devpage/mermaid-actions.js";
+let diagramActions = null;
+let failedLoads = 0;
+function loadActions() {
+  // There before they say anything: a screen reader announces what changes.
+  statusBox("devpage-toast");
+  statusBox("devpage-said");
+  diagramActions ??= import(failedLoads ? `${ACTIONS}?${failedLoads}` : ACTIONS).then(
+    (library) => {
+      library.register("toggle", toggleNode);
+      return library;
+    },
+    (error) => {
+      // The next click asks again, at an address no browser remembers failing.
+      diagramActions = null;
+      failedLoads += 1;
+      throw error;
+    },
+  );
+  return diagramActions;
+}
+
+// The library's own toggle, which also tells a screen reader what it did and
+// marks the node with the class it toggled, so a diagram's own `checked` class
+// looks as its author has it. Only `checked` has a look: another is told to all.
+function toggleNode(params, node) {
+  const name = params.get("class");
+  if (!name) return toast("This node's action:toggle names no class.");
+  const on = node.classList.toggle(name);
+  node.dataset.toggled = name;
+  // A label's lines are elements of their own; a shape alone has no label.
+  const lines = [...(node.querySelector(".pele-label")?.childNodes ?? [])].map((line) => line.textContent);
+  const message = `${lines.join(" ") || node.dataset.id}: ${on ? "" : "not "}${name}`;
+  if (name === "checked") statusBox("devpage-said").textContent = message;
+  else toast(message);
+}
+
+// Before the widgets mount, so an action in a tab not open yet counts too.
+function prepareActions(root = document) {
+  if (!print && root.querySelector(ACTION)) loadActions().catch(() => {});
+}
+prepareActions();
+
+document.addEventListener("click", async (event) => {
+  const link = event.target.closest?.(ACTION);
+  if (!link) return;
+  event.preventDefault();
+  // A click on a comment's words opens its thread.
+  if (event.target.closest("tspan.comment")) return;
+  // An action names an element of its own page, chapter or slide by the id
+  // its file gives it; in a doc of several chapters the page's id has the
+  // chapter's before it. One inside a closed <details> is opened to.
+  const section = link.closest("[data-source]");
+  const getElementById = (id) => {
+    const found = section.querySelector(`#${CSS.escape(id)}, #${CSS.escape(`${section.id}--${id}`)}`);
+    for (let el = found; (el = el?.parentElement?.closest("details")); ) el.open = true;
+    return found;
+  };
+  try {
+    const { run } = await loadActions();
+    run(link.getAttribute("href"), link.closest("[data-id]"), { root: section, doc: { getElementById }, toast });
+  } catch (error) {
+    console.error("devpage: a diagram's action couldn't run", error);
+    toast("This can't be done now: devpage didn't answer.");
+  }
+});
+
+// Nor does a middle click open the address in a tab.
+document.addEventListener("auxclick", (event) => {
+  if (event.target.closest?.(ACTION)) event.preventDefault();
+});
+
+// On paper an action can't run, so its node is no link while the page prints.
+window.addEventListener("beforeprint", () => {
+  for (const link of document.querySelectorAll(ACTION)) {
+    const href = link.getAttribute("href");
+    link.removeAttribute("href");
+    window.addEventListener("afterprint", () => link.setAttribute("href", href), { once: true });
+  }
+});
+
+// What a screen reader announces: `devpage-toast`, a line at the bottom of the
+// window for everyone, or `devpage-said`, for what the page itself shows.
+function statusBox(name) {
+  let box = document.querySelector(`.${name}`);
+  if (box) return box;
+  box = document.createElement("div");
+  box.className = name;
+  box.setAttribute("role", "status");
+  document.body.append(box);
+  return box;
+}
+
+// Gone after a while, unless the pointer is on it or its text is selected.
+let toastTimer = 0;
+function toast(message) {
+  const box = statusBox("devpage-toast");
+  box.textContent = message;
+  box.classList.add("on");
+  const hide = () => {
+    const selection = getSelection();
+    if (box.matches(":hover") || (!selection.isCollapsed && box.contains(selection.anchorNode))) {
+      toastTimer = setTimeout(hide, 1000);
+      return;
+    }
+    box.classList.remove("on");
+    // Faded out first; then no longer part of the page's text.
+    toastTimer = setTimeout(() => box.replaceChildren(), 300);
+  };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hide, 5000);
+}
+
 // Embedded designs are drawn by the design script, loaded only once a page
 // has one: it starts every canvas not yet drawn and stops those gone — on
 // every page after that, so leaving the last design closes its stream.
@@ -588,6 +708,7 @@ async function swap(url, how, generation, signal) {
   staging.style.cssText = `position: absolute; top: 0; left: 0; width: ${page.getBoundingClientRect().width}px; visibility: hidden; pointer-events: none;`;
   if (fresh) staging.append(...fresh.childNodes);
   document.body.append(staging);
+  prepareActions(staging);
   const keep = keepUnchanged(page, staging);
   showSlide(staging);
   const drop = () => {
@@ -1323,7 +1444,7 @@ document.addEventListener("touchstart", (event) => {
 document.addEventListener("touchend", (event) => {
   const start = touchStart;
   touchStart = null;
-  if (!start || event.target.closest?.("a, button, input, textarea, select, summary, canvas, .design-embed, mark.comment, tspan.comment, .comment-button, #devpage-comments, #devpage-corner, #devpage-place-panel, #devpage-place-float")) return;
+  if (!start || event.target.closest?.("a, button, input, textarea, select, summary, canvas, .design-embed, mark.comment, tspan.comment, .comment-button, .devpage-toast, #devpage-comments, #devpage-corner, #devpage-place-panel, #devpage-place-float")) return;
   const selection = document.getSelection();
   if (selection && !selection.isCollapsed) return;
   const state = showSlide();
@@ -1419,7 +1540,7 @@ function showMarks() {
 let picking = false;
 // What a click is meant for itself, and what is not the page.
 const CONTROLS = "a, button, input, textarea, select, summary, label, video, audio, canvas, .design-embed";
-const FRAME = "#devpage-navbar, #devpage-nav, #devpage-sidebar, #devpage-corner, #devpage-comments, #devpage-place-panel, #devpage-place-float, .comment-ui";
+const FRAME = "#devpage-navbar, #devpage-nav, #devpage-sidebar, #devpage-corner, #devpage-comments, #devpage-place-panel, #devpage-place-float, .comment-ui, .devpage-toast";
 let pickHover = null;
 
 function pickBlock(target) {

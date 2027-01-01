@@ -4,7 +4,7 @@ page-type: task
 # Diagrams
 
 How to put a diagram in a page with a Mermaid fence, how to make its nodes
-links, how `devpage check` finds a diagram that doesn't parse, and what a
+links or have them do something, how `devpage check` finds a diagram that doesn't parse, and what a
 reader sees when one doesn't. It sits under
 [On the page](../README.md); the colors diagrams take are on
 [Themes](../themes/README.md), and how the server draws them is on
@@ -30,8 +30,8 @@ The server draws it while it renders the page: it hands the fence's text to
 **pele** — a Mermaid renderer built into devpage (version 1.10.0, vendored at
 `core/assets/vendor/pele.js`; see [the vendored pele bundle](vendored-pele/README.md))
 — and puts the SVG it returns in the page, in a `<div class="diagram">`, where
-the fence was. The browser draws nothing: a page with a diagram loads no
-script for it, and a diagram is there in the HTML the moment the page is —
+the fence was. The browser draws nothing: a page loads no script to show a
+diagram, and a diagram is there in the HTML the moment the page is —
 on a page, in a doc or a deck, in its PDF, in a slide's PNG and in a video.
 
 pele detects the diagram type from the first line — `flowchart`/`graph`,
@@ -86,6 +86,62 @@ there), so their participants can't be links.
 
 The [viewer's landing page](../../README.md) diagram is clickable this way: each
 part opens its page.
+
+## Nodes that do something
+
+A `click` target can be an **action** instead of a link: `action:`, the
+action's name, and its values after a `?`, as in a web address. A click does
+it on the page, and the reader stays where they are:
+
+| Target | What a click does |
+| --- | --- |
+| `"action:copy?text=…"` | copies the text, and says so at the bottom of the window |
+| `"action:toggle?class=checked"` | checks the node off: its border in the accent color, its label struck through; a second click takes that back |
+| `"action:show?id=…"` | scrolls to the element with that id, opening it if it is a `<details>`, and outlines it for a moment |
+
+Click the three nodes:
+
+<Example>
+
+```mermaid
+flowchart LR
+  check[Check the docs] --> read[Read the changes] --> undo[Undo a change]
+  click check href "action:copy?text=devpage%20check%20docs%20%26%26%20echo%20OK" "Copy the command"
+  click read href "action:toggle?class=checked" "Mark as done"
+  click undo href "action:show?id=undo-steps" "Show the steps"
+```
+
+<details id="undo-steps">
+<summary>How to undo a change</summary>
+
+Restore the file from git, and the open page follows.
+
+</details>
+
+</Example>
+
+Actions work the same on a page, in a doc and on a slide. What to know when
+writing one:
+
+- **Values are percent-encoded**, as in any address: a space is `%20`, `&` is
+  `%26`, `+` is `%2B`, `#` is `%23`, `%` is `%25` and `"` is `%22`.
+- **An id is the one in the node's own file.** `show` looks in the page,
+  chapter or slide the diagram is on, and nowhere else; not in a tab that
+  isn't open.
+- **A checked node is not saved.** It lasts until the page is reloaded, left
+  or changed by a live update, or its tab in a `Tabs` is closed.
+- **Paper has no actions.** A PDF, or a page printed from the browser, has the
+  node like any other, with no link, and a closed `<details>` prints closed.
+- **A slide doesn't scroll.** `show` opens an element on a slide, but what it
+  opens has to fit the stage, like the rest of the slide.
+- **`devpage check` doesn't check them.** A name that is no action, or an id
+  that isn't there, says so when it is clicked.
+- **Other viewers skip them.** GitHub draws the same fence with nodes that do
+  nothing.
+
+Like links, actions are for flowcharts only. They are run by the
+[vendored mermaid-actions library](vendored-mermaid-actions/README.md), which
+a page loads only when it has one.
 
 ## Checking diagrams before committing
 
@@ -143,6 +199,9 @@ devpage runs pele in QuickJS, a JavaScript engine compiled into the binary
   block — all of a page's diagrams handed to the engine at once. Everything
   that renders Markdown goes through it: pages, docs, decks, print mode, and
   `devpage check`, which reads the pages from disk.
+- **Actions.** pele would decode a node's [action](#nodes-that-do-something),
+  so a flowchart's go through it as numbers, and each is put in the drawing
+  as it was written. In any other diagram an action's target is left out.
 - **One thread.** A QuickJS runtime can't move between threads, so one
   thread of its own — the diagram thread — owns it, with pele loaded once,
   and draws each diagram it is sent over a channel; the page being rendered
@@ -170,3 +229,6 @@ follows the light and dark themes in the browser
 - [The vendored pele bundle](vendored-pele/README.md) — the third-party
   diagram renderer built into devpage: its source, version, licences and how
   to upgrade it.
+- [The vendored mermaid-actions library](vendored-mermaid-actions/README.md) —
+  the third-party module that runs a node's action: its source, licence, how
+  devpage calls it and how to upgrade it.

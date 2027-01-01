@@ -47,7 +47,34 @@ globalThis.URL = class URL {
 
 /// Defines the one function the engine calls: `__devpageDraw`, a diagram's
 /// source to its SVG.
-const DRAW: &str = "globalThis.__devpageDraw = (source) => pele.render(source).svg;";
+///
+/// A flowchart's `click` line may name an `action:`, which the page script
+/// runs instead of following. pele decodes a target's `%xx` and strips some
+/// of its characters, which would change an action's `text=a%26b`: it is
+/// given a number for each action instead, and the action as written goes in
+/// the drawing after. Any other diagram is drawn as pele draws it by itself,
+/// and so is a source whose error would quote a number.
+const DRAW: &str = r##"
+globalThis.__devpageDraw = (source) => {
+  const actions = [];
+  // What stands in for an action: nothing the source holds itself.
+  let mark, tries = 0;
+  do mark = `action:devpage${tries++}-`; while (source.includes(mark));
+  const numbered = source.replace(
+    /((?:^|;)[ \t]*click\s+[^\s"]+\s+(?:href\s+)?"\s*)(action:[^"\n]*)(?=")/gim,
+    (_, click, action) => `${click}${mark}${actions.push(action) - 1}`,
+  );
+  if (!actions.length || pele.detectType(source) !== "flowchart") return pele.render(source).svg;
+  const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  try {
+    const { svg } = pele.render(numbered, { linkSchemes: ["http", "https", "mailto", "tel", "action"] });
+    return svg.replace(new RegExp(`${mark}(\\d+)`, "g"), (_, at) => escape(actions[at]));
+  } catch (error) {
+    if (error?.message?.includes(mark)) pele.render(source);
+    throw error;
+  }
+};
+"##;
 
 /// How long one drawing may take, and how much memory the runtime may hold.
 #[derive(Clone, Copy, Debug)]
@@ -466,6 +493,81 @@ mod tests {
         );
         // Colors stay variables, for the page's theme to set.
         assert!(svg.contains("var(--pele-fg,"), "{svg}");
+    }
+
+    #[test]
+    fn an_action_is_kept_on_its_node_and_an_unknown_scheme_is_left_out() {
+        let engine = Engine::start(Limits::SERVER);
+        let svg = one(
+            &engine,
+            "flowchart LR\n  a[A] --> b[B] --> c[C]\n  click a href \"action:copy?text=x%20y%26%2B&z=1\" \"Copy it\"\n  click b href \"mailto:a@example.com\"\n  click c href \"javascript:alert(1)\"\n",
+        )
+        .unwrap();
+        assert!(
+            svg.contains(
+                "<a href=\"action:copy?text=x%20y%26%2B&amp;z=1\" rel=\"noopener\"><title>Copy it</title>"
+            ),
+            "{svg}"
+        );
+        // The schemes pele keeps by itself are still kept, and no others.
+        assert!(svg.contains("<a href=\"mailto:a@example.com\""), "{svg}");
+        assert!(!svg.contains("javascript:"), "{svg}");
+        assert!(svg.contains("data-id=\"a\""), "{svg}");
+        // Nothing of an action is decoded or stripped.
+        let svg = one(
+            &engine,
+            "flowchart LR\n  a --> b\n  click a href \"action:copy?text=C:\\new\\temp <x>\"\n  click b \"ACTION:copy?text=%2525\"\n",
+        )
+        .unwrap();
+        assert!(
+            svg.contains("\"action:copy?text=C:\\new\\temp &lt;x&gt;\""),
+            "{svg}"
+        );
+        assert!(svg.contains("\"ACTION:copy?text=%2525\""), "{svg}");
+        // Only a flowchart has actions, and text that reads like one is text.
+        for source in [
+            "C4Context\n  Person(a, \"A\", $link=\"action:copy?text=x\")\n",
+            "classDiagram\n  class A\n  click A href \"action:copy?text=x\"\n",
+        ] {
+            let svg = one(&engine, source).unwrap();
+            assert!(!svg.contains("href=\"action:"), "{svg}");
+        }
+        let svg = one(
+            &engine,
+            "sequenceDiagram\n  A->>B: click a \"action:copy?text=x\"\n",
+        )
+        .unwrap();
+        assert!(svg.contains("action:copy?text=x"), "{svg}");
+        // Statements on one line, a space before the action, and a title that
+        // reads like one.
+        let svg = one(
+            &engine,
+            "graph LR; a-->b; click a \"action:show?id=x\"; click b \" action:copy?text=x%26y\"",
+        )
+        .unwrap();
+        assert!(svg.contains("href=\"action:show?id=x\""), "{svg}");
+        assert!(svg.contains("href=\"action:copy?text=x%26y\""), "{svg}");
+        // devpage's stand-in, written by an author, is text.
+        let svg = one(
+            &engine,
+            "flowchart LR\n  a[\"action:devpage0-0\"]\n  click a \"action:copy?text=x\"\n",
+        )
+        .unwrap();
+        assert!(svg.contains(">action:devpage0-0</text>"), "{svg}");
+        assert!(svg.contains("href=\"action:copy?text=x\""), "{svg}");
+        let svg = one(
+            &engine,
+            "---\ntitle: Hello; click a \"action:copy?text=<b>\"\n---\nflowchart LR\n  a\n",
+        )
+        .unwrap();
+        assert!(svg.contains("action:copy?text=&lt;b&gt;"), "{svg}");
+        // A mistake on an action's line is quoted as it was written.
+        let error = one(
+            &engine,
+            "flowchart LR\n  a\n  click a href \"action:copy?text=x%26\" oops oops\n",
+        )
+        .unwrap_err();
+        assert!(error.contains("text=x%26"), "{error}");
     }
 
     #[test]

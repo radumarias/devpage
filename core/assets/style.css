@@ -386,6 +386,27 @@ pre code { color: var(--text); }
 .diagram a:hover rect, .diagram a:hover polygon, .diagram a:hover circle,
 .diagram a:hover ellipse, .diagram a:hover path { stroke: var(--accent); stroke-width: 2.5px; }
 
+/* What a node's action does: a node it checked off, the element it showed, and
+   the line that says what happened. */
+.diagram .checked[data-toggled="checked"] :is(rect, polygon, circle, ellipse, path) { stroke: var(--accent) !important; stroke-width: 3px !important; }
+.diagram .checked[data-toggled="checked"] .pele-label { text-decoration: line-through; opacity: 0.6; }
+#devpage-page .flash { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.devpage-toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 41;
+  max-width: min(640px, calc(100vw - 32px)); padding: 8px 14px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text);
+  font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap;
+  max-height: 40vh; overflow: auto;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s;
+}
+.devpage-toast.on { opacity: 1; pointer-events: auto; }
+/* The float place has the bottom of the window: the line goes to its top. */
+body:has(#devpage-place-float) .devpage-toast { top: 72px; bottom: auto; }
+.devpage-said { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); user-select: none; }
+/* On a deck it is read from the back of a room. */
+body.slides .devpage-toast { max-width: 60vw; font-size: max(15px, 1.5vw); }
+@media print { .devpage-toast, .devpage-said { display: none; } }
+
 /* A doc: one long page, its outline beside it. */
 
 .outline li.h2 { padding-left: 14px; font-size: 14px; }
@@ -411,7 +432,9 @@ body.slides { display: block; background: var(--background); overflow: hidden; }
   transform-origin: 0 0;
   background: var(--background);
   display: none;
-  overflow: hidden;
+  /* Not `hidden`, which a script can still scroll: showing an element that is
+     off the stage would shift the slide, with no way back for the reader. */
+  overflow: clip;
 }
 .deck .slide.shown { display: block; }
 .slide-body { padding: 96px 128px; font-size: 48px; line-height: 1.4; }

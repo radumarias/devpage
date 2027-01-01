@@ -1594,6 +1594,7 @@ mod tests {
                     | "design-canvas.js"
                     | "design-engine.js"
                     | "design-engine.wasm"
+                    | "mermaid-actions.js"
                     | "react.js"
             ) {
                 assert!(page.contains(&address), "{} not in {page}", asset.name);
